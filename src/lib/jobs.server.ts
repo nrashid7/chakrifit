@@ -368,13 +368,13 @@ Rules:
 - Do not include markdown.
 - Do not include explanation outside the JSON object.
 
-Circular text:
-${fullText.slice(0, 12000)}`;
+Circular text (search the entire circular for the exact post before extracting):
+${fullText.slice(0, 50000)}`;
 
   const chatData = (await postMistral(
     "chat/completions",
     {
-      model: "mistral-small-latest",
+      model: process.env.MISTRAL_EXTRACTION_MODEL || "mistral-medium-latest",
       response_format: { type: "json_object" },
       messages: [{ role: "user", content: prompt }],
     },
@@ -390,7 +390,6 @@ ${fullText.slice(0, 12000)}`;
 
 export function requirementsStatus(parsed: ParsedPdfRequirements | null): RequirementsStatus {
   if (!parsed) return "unknown";
-  const modelStatus = parsed.requirements_status;
   const hasKeyRequirements =
     parsed.required_degrees.length > 0 ||
     parsed.required_subjects.length > 0 ||
@@ -412,7 +411,9 @@ export function requirementsStatus(parsed: ParsedPdfRequirements | null): Requir
     parsed.documents_required.length > 0 ||
     parsed.special_conditions.length > 0;
   const heuristic = hasKeyRequirements ? "parsed" : hasSupportingData ? "partial" : "unknown";
-  const status = modelStatus ?? heuristic;
+  // Derive status from extracted evidence. A model can emit "parsed" even
+  // when it only found a vacancy or a fee, which previously hid empty fields.
+  const status = heuristic;
   if (
     status === "parsed" &&
     parsed.post_match_confidence != null &&
@@ -651,7 +652,18 @@ export async function crawlGovernmentJobs(
       .map((row) => [row.external_job_id as string, row]),
   );
 
-  const candidates = listed;
+  // Process never-attempted circulars before retrying failures. Without this,
+  // the same first 20 broken PDFs could consume every run's OCR allowance.
+  const candidates = [...listed].sort((a, b) => {
+    const state = (job: TeletalkListJob) => {
+      const row = existingByExternalId.get(`teletalk:${job.id}`);
+      const parsedJson = asRecord(row?.parsed_json);
+      if (parsedJson.requirements_status === "parsed") return 3;
+      if (stringOrNull(parsedJson.last_parse_attempt_at)) return 2;
+      return 0;
+    };
+    return state(a) - state(b);
+  });
   const results: { url: string; ok: boolean; error?: string; enriched?: boolean }[] = [];
 
   await updateProgress({
@@ -703,6 +715,7 @@ export async function crawlGovernmentJobs(
       let parsed: ParsedPdfRequirements | null = null;
       let enrichmentError: string | null = null;
       let status: RequirementsStatus = "unknown";
+      let attemptedOcr = false;
 
       if (shouldSkipOcr(existingJob, pdfUrl)) {
         skippedEnrichment += 1;
@@ -715,6 +728,7 @@ export async function crawlGovernmentJobs(
         try {
           await delay(1000);
           ocrAttempts += 1;
+          attemptedOcr = true;
           parsed = await parsePdfWithMistral(pdfUrl, {
             jobId: detail.id,
             jobTitle: detail.job_title,
@@ -788,6 +802,9 @@ export async function crawlGovernmentJobs(
         enrichment_method:
           status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
         enrichment_error: enrichmentError,
+        last_parse_attempt_at: attemptedOcr
+          ? new Date().toISOString()
+          : (asRecord(existingJob?.parsed_json).last_parse_attempt_at ?? null),
         strategy_used: "teletalk_api_mistral_ocr",
       };
 

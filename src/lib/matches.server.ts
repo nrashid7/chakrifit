@@ -1,7 +1,7 @@
 import { generateText } from "ai";
 
 import { computeMatch, type JobRequirements, type ParsedProfile } from "./matching";
-import { createLovableAiGatewayProvider, requireLovableApiKey } from "./ai-gateway.server";
+import { createMistralProvider } from "./mistral-provider.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 type JobRow = {
@@ -113,8 +113,8 @@ export async function explainEligibilityMatch({
   positives: string[];
   negatives: string[];
 }) {
-  const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
-  const model = gateway("google/gemini-3-flash-preview");
+  const mistral = createMistralProvider();
+  const model = mistral("mistral-small-latest");
   const { text } = await generateText({
     model,
     system:

@@ -25,11 +25,9 @@ export const reparsePdf = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ jobId: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
-    const adminEmail = process.env.ADMIN_EMAIL;
     const { data: userData } = await context.supabase.auth.getUser();
-    if (!adminEmail || userData.user?.email !== adminEmail) {
-      throw new Error("Unauthorized");
-    }
+    const userId = userData.user?.id;
+    if (!userId) throw new Error("Sign in to parse this circular.");
 
     const { data: job, error } = await supabaseAdmin
       .from("jobs")
@@ -41,19 +39,45 @@ export const reparsePdf = createServerFn({ method: "POST" })
 
     const row = job as JobForReparse;
     const parsedJson = asRecord(row.parsed_json);
+    if (parsedJson.requirements_status === "parsed") {
+      throw new Error("This circular already has parsed requirements.");
+    }
     const api = asRecord(parsedJson.api);
     const apiDetail = asRecord(api.detail);
     const pdfUrl = stringOrNull(parsedJson.circular_pdf_url) ?? row.circular_url;
     if (!pdfUrl) throw new Error("No circular PDF found.");
+    if (!process.env.MISTRAL_API_KEY) throw new Error("PDF parsing is not configured yet.");
+    const { data: claimed, error: claimError } = await supabaseAdmin.rpc(
+      "claim_job_parse_request",
+      { p_job_id: row.id, p_user_id: userId },
+    );
+    if (claimError) throw new Error(claimError.message);
+    if (!claimed) throw new Error("This circular was just queued. Please try again in an hour.");
 
-    const parsed = await parsePdfWithMistral(pdfUrl, {
-      jobId: row.id,
-      jobTitle: row.title,
-      organization: row.organization,
-      advertisementNo: stringOrNull(apiDetail.advertisement_no),
-      vacancy: stringOrNull(apiDetail.vacancy),
-      deadline: stringOrNull(apiDetail.deadline_date),
-    });
+    let parsed: Awaited<ReturnType<typeof parsePdfWithMistral>>;
+    try {
+      parsed = await parsePdfWithMistral(pdfUrl, {
+        jobId: row.id,
+        jobTitle: row.title,
+        organization: row.organization,
+        advertisementNo: stringOrNull(apiDetail.advertisement_no),
+        vacancy: stringOrNull(apiDetail.vacancy),
+        deadline: stringOrNull(apiDetail.deadline_date),
+      });
+    } catch (parseError) {
+      await supabaseAdmin
+        .from("jobs")
+        .update({
+          parsed_json: {
+            ...parsedJson,
+            last_parse_attempt_at: new Date().toISOString(),
+            enrichment_error:
+              parseError instanceof Error ? parseError.message : "Circular parsing failed",
+          },
+        })
+        .eq("id", row.id);
+      throw parseError;
+    }
     const status = requirementsStatus(parsed);
     const existingAge = asRecord(row.age_limit);
     const ageLimit = {
@@ -71,6 +95,7 @@ export const reparsePdf = createServerFn({ method: "POST" })
       requirements_status: status,
       enrichment_method: parsed ? "mistral_ocr" : "failed",
       enrichment_error: parsed ? null : "Mistral OCR did not extract usable requirements",
+      last_parse_attempt_at: new Date().toISOString(),
       strategy_used: "teletalk_api_mistral_ocr",
     };
 

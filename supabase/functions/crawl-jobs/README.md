@@ -9,7 +9,7 @@ admin crawler:
 2. Fetch each official public-details payload.
 3. Resolve `advertisement_file` to the official Teletalk PDF under `/media/`.
 4. Use Mistral OCR to extract PDF markdown.
-5. Use Mistral Small JSON mode to extract education, experience, age, salary,
+5. Use Mistral Medium JSON mode to extract education, experience, age, salary,
    quota, vacancy, and fee fields.
 6. Upsert into `public.jobs` using `external_job_id = teletalk:{id}`.
 
@@ -29,10 +29,10 @@ Firecrawl is not required.
 
 ## Required Secrets
 
-- `MISTRAL_API_KEY`: Mistral OCR and Mistral Small extraction.
+- `MISTRAL_API_KEY`: Mistral OCR and structured extraction.
+- `MISTRAL_EXTRACTION_MODEL` (optional): defaults to `mistral-medium-latest`.
 - `CRON_SECRET`: shared secret; callers must send it as `x-cron-secret`.
-- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: injected automatically by
-  Supabase in most projects, but verify they exist.
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: Supabase Edge Function secrets.
 
 The function rejects requests without a matching `x-cron-secret` header.
 
@@ -77,7 +77,8 @@ select cron.unschedule('chakrifit-crawl-daily');
 
 ## Cost Controls
 
-- At most 20 PDFs are enriched per run.
+- At most 20 PDFs are enriched per run. New, never-attempted circulars are
+  selected ahead of failed attempts so failures do not block the backlog.
 - Existing rows with the same `circular_pdf_url` and
   `requirements_status = parsed` are not re-parsed.
 - OCR calls are sequential with a one second delay.

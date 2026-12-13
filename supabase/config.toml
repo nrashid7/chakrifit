@@ -2,3 +2,6 @@ project_id = "jzfgqhtcktialdrrhudb"
 
 [functions.crawl-jobs]
 verify_jwt = false
+
+[functions.teletalk-gateway]
+verify_jwt = false

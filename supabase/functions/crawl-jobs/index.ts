@@ -10,6 +10,7 @@ const API_BASE = "https://alljobs.teletalk.com.bd/api/v1";
 const MEDIA_BASE = "https://alljobs.teletalk.com.bd/media";
 const SITE_BASE = "https://alljobs.teletalk.com.bd";
 const MAX_PER_RUN = 20;
+const MAX_LIST_PAGES = 100;
 const MAX_PDF_ENRICHMENTS_PER_RUN = 20;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -147,14 +148,30 @@ function normalizeParsedPdf(value: unknown, ocrText: string) {
   return {
     required_degrees: stringArray(record.required_degrees),
     required_subjects: stringArray(record.required_subjects),
+    matched_post_title: stringOrNull(record.matched_post_title),
+    post_match_confidence: numberOrNull(record.post_match_confidence),
+    minimum_gpa_or_class: stringOrNull(record.minimum_gpa_or_class),
+    education_notes: stringOrNull(record.education_notes),
     min_experience_years: numberOrNull(record.min_experience_years),
+    experience_notes: stringOrNull(record.experience_notes),
     preferred_skills: stringArray(record.preferred_skills),
     salary_scale: stringOrNull(record.salary_scale),
+    grade: stringOrNull(record.grade),
     quota_info: stringOrNull(record.quota_info),
+    district_restrictions: stringOrNull(record.district_restrictions),
+    gender_restrictions: stringOrNull(record.gender_restrictions),
     min_age: numberOrNull(record.min_age),
     max_age: numberOrNull(record.max_age),
+    age_cutoff_date: stringOrNull(record.age_cutoff_date),
+    age_relaxation: stringOrNull(record.age_relaxation),
     vacancy: stringOrNull(record.vacancy),
     application_fee: stringOrNull(record.application_fee),
+    application_start: stringOrNull(record.application_start),
+    application_deadline: stringOrNull(record.application_deadline),
+    application_url: stringOrNull(record.application_url),
+    selection_process: stringOrNull(record.selection_process),
+    documents_required: stringArray(record.documents_required),
+    special_conditions: stringArray(record.special_conditions),
     confidence_score: numberOrNull(record.confidence_score),
     parse_notes: stringOrNull(record.parse_notes),
     ocr_text_excerpt: ocrText.slice(0, 1000) || null,
@@ -181,18 +198,39 @@ async function parsePdfWithMistral(
       .join("\n\n") ?? "";
   if (fullText.length < 300) throw new Error("Mistral OCR returned too little text");
 
-  const prompt = `Extract job requirements from this Bangladesh government job circular text. Return ONLY valid JSON:
+  const prompt = `You are extracting requirements for ONE specific post only.
+Post title: ${context.jobTitle ?? "unknown"}
+Job id: ${context.jobId ?? "unknown"}
+
+This circular may contain multiple posts. Find the exact post title and do not combine requirements from other posts. If you cannot match the post, lower confidence and explain in parse_notes.
+Extract requirements from this Bangladesh government job circular. Return ONLY valid JSON:
 {
+  "matched_post_title": "string or null",
+  "post_match_confidence": 0.0,
   "required_degrees": ["list degree names in English, e.g. BSc, BBA, SSC, HSC"],
   "required_subjects": ["specific subject/major if mentioned, or empty array"],
-  "min_experience_years": 0,
+  "minimum_gpa_or_class": "string or null",
+  "education_notes": "string or null",
+  "min_experience_years": null,
+  "experience_notes": "string or null",
   "preferred_skills": ["skills if mentioned, or empty array"],
   "salary_scale": "grade and pay range as string e.g. Grade-13, 11000-26590 BDT",
+  "grade": "string or null",
   "quota_info": "any district/freedom fighter/quota details as string, or null",
-  "min_age": 18,
-  "max_age": 32,
+  "district_restrictions": "string or null",
+  "gender_restrictions": "string or null",
+  "min_age": null,
+  "max_age": null,
+  "age_cutoff_date": "string or null",
+  "age_relaxation": "string or null",
   "vacancy": "vacancy count as string or null",
   "application_fee": "application fee as string or null",
+  "application_start": "date or null",
+  "application_deadline": "date or null",
+  "application_url": "URL or null",
+  "selection_process": "string or null",
+  "documents_required": [],
+  "special_conditions": [],
   "confidence_score": 0.0,
   "parse_notes": "short note if fields are unclear"
 }
@@ -204,12 +242,12 @@ Rules:
 - Do not include explanation outside the JSON object.
 
 Circular text:
-${fullText.slice(0, 12000)}`;
+${fullText.slice(0, 50000)}`;
 
   const chatData = await postMistral(
     "chat/completions",
     {
-      model: "mistral-small-latest",
+      model: Deno.env.get("MISTRAL_EXTRACTION_MODEL") ?? "mistral-medium-latest",
       response_format: { type: "json_object" },
       messages: [{ role: "user", content: prompt }],
     },
@@ -260,7 +298,7 @@ async function runCrawl(limit: number) {
 
   try {
     let page = 1;
-    while (listed.length < limit * 2 && page <= 5) {
+    while (page <= MAX_LIST_PAGES) {
       const { govtJobs, count } = await fetchTeletalkJobList(page, pageSize);
       if (govtJobs.length === 0) break;
       listed = listed.concat(govtJobs);
@@ -285,7 +323,15 @@ async function runCrawl(limit: number) {
       .map((row: any) => [row.external_job_id, row]),
   );
 
-  const todo = listed.slice(0, limit);
+  const priority = (job: any) => {
+    const row = existingByExternalId.get(`teletalk:${job.id}`);
+    const parsedJson = asRecord(row?.parsed_json);
+    if (!row) return 1;
+    if (parsedJson.requirements_status === "parsed") return 3;
+    if (parsedJson.last_parse_attempt_at) return 2;
+    return 1;
+  };
+  const todo = [...listed].sort((a, b) => priority(a) - priority(b)).slice(0, limit);
   const results: Array<{ url: string; ok: boolean; error?: string }> = [];
   for (const job of todo) {
     const fallbackUrl = `${SITE_BASE}/jobs/government/${job.organization_id}?jobId=${job.job_id}`;
@@ -302,6 +348,7 @@ async function runCrawl(limit: number) {
       const skipOcr = shouldSkipOcr(existingJob, pdfUrl);
       let parsed = null;
       let enrichmentError = null;
+      let attemptedOcr = false;
       let status: "parsed" | "partial" | "unknown" = skipOcr ? "parsed" : "unknown";
 
       if (skipOcr) {
@@ -314,6 +361,7 @@ async function runCrawl(limit: number) {
         try {
           await delay(1000);
           ocrAttempts += 1;
+          attemptedOcr = true;
           parsed = await parsePdfWithMistral(pdfUrl, {
             jobId: detail.id,
             jobTitle: detail.job_title,
@@ -405,6 +453,11 @@ async function runCrawl(limit: number) {
             enrichment_method:
               status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
             enrichment_error: enrichmentError,
+            last_parse_attempt_at:
+              attemptedOcr ||
+              (!skipOcr && !!enrichmentError && !enrichmentError.includes("per-run limit"))
+              ? new Date().toISOString()
+              : (asRecord(existingJob?.parsed_json).last_parse_attempt_at ?? null),
             strategy_used: "teletalk_api_mistral_ocr",
           },
         },

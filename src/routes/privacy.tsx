@@ -47,9 +47,10 @@ export const Route = createFileRoute("/privacy")({
         </PolicySection>
 
         <PolicySection title="AI parsing">
-          We send extracted resume text and public job circular text to Google Gemini via the
-          Lovable AI Gateway to extract structured fields and generate match explanations. The text
-          is not used to train any model.
+          We send extracted resume text to Mistral to extract structured profile fields. We also
+          send eligibility match details to Mistral to generate a short explanation. Public job
+          circular PDFs are processed with Mistral OCR and extraction. These requests use our
+          server-side Mistral API key.
         </PolicySection>
 
         <PolicySection title="Deletion">
