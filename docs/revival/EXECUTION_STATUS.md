@@ -15,6 +15,8 @@ Status date: 2026-12-12
 - Full-sync stale-job deactivation.
 - Public `/jobs` and `/jobs/:jobId` routes with server-loaded data and dynamic
   metadata.
+- Read-only live Teletalk preview mode when local Supabase credentials are absent.
+- Direct official application-portal links from job details.
 - JobPosting structured data and expired-job presentation.
 - Crawl diagnostics privacy tightening.
 - Dependency upgrades and a focused test suite.

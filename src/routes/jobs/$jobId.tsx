@@ -26,7 +26,7 @@ import {
   ShieldCheck,
   Timer,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 type RequirementsStatus = "parsed" | "partial" | "unknown";
 
@@ -59,7 +59,18 @@ export const Route = createFileRoute("/jobs/$jobId")({
       queryFn: () => getJob({ data: { id: params.jobId } }),
     }),
   head: ({ loaderData }) => {
-    const job = loaderData?.job as
+    const data = loaderData as
+      | {
+          job?: {
+            title?: string;
+            organization?: string | null;
+            description?: string | null;
+            deadline?: string | null;
+            is_active?: boolean;
+          } | null;
+        }
+      | undefined;
+    const job = data?.job as
       | {
           title?: string;
           organization?: string | null;
@@ -97,7 +108,6 @@ function JobDetail() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const jobFn = useServerFn(getJob);
-  const initialJob = Route.useLoaderData();
   const matchesFn = useServerFn(listMatches);
   const savedFn = useServerFn(listSaved);
   const toggleFn = useServerFn(toggleSave);
@@ -107,16 +117,17 @@ function JobDetail() {
   const auth = useQuery({
     queryKey: ["auth-user"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return null;
       const { data } = await supabase.auth.getUser();
       return data.user;
     },
+    enabled: isSupabaseConfigured(),
     staleTime: 60_000,
   });
   const signedIn = !!auth.data;
   const job = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => jobFn({ data: { id: jobId } }),
-    initialData: initialJob,
     staleTime: 60_000,
   });
   const matches = useQuery({
@@ -172,6 +183,8 @@ function JobDetail() {
   const experienceNotes = stringValue(llm.experience_notes);
   const salaryOrGrade = j.salary ?? stringValue(llm.grade) ?? stringValue(llm.salary_scale);
   const applicationUrl = stringValue(llm.application_url);
+  const officialApplicationUrl =
+    safeExternalUrl(j.application_url) ?? safeExternalUrl(applicationUrl);
   const documentsRequired = stringList(llm.documents_required);
   const specialConditions = stringList(llm.special_conditions);
 
@@ -185,7 +198,7 @@ function JobDetail() {
     hasAny(llm.application_fee) ||
     hasAny(llm.application_start) ||
     hasAny(llm.application_deadline) ||
-    hasAny(applicationUrl);
+    hasAny(officialApplicationUrl);
   const hasAgeQuota =
     hasAny(llm.age_cutoff_date) ||
     hasAny(llm.age_relaxation) ||
@@ -299,11 +312,18 @@ function JobDetail() {
         <div className="mt-5 flex flex-col gap-2 border-t pt-5 sm:flex-row sm:flex-wrap">
           {j.circular_url && (
             <a href={j.circular_url} target="_blank" rel="noreferrer">
-              <Button className="w-full sm:w-auto">
+              <Button variant="outline" className="w-full sm:w-auto">
                 <ExternalLink className="h-4 w-4" /> {t("job.officialCircular")}
               </Button>
             </a>
           )}
+          {officialApplicationUrl && !deadlinePassed ? (
+            <a href={officialApplicationUrl} target="_blank" rel="noreferrer">
+              <Button className="w-full sm:w-auto">
+                <ExternalLink className="h-4 w-4" /> {t("job.openApplicationSite")}
+              </Button>
+            </a>
+          ) : null}
           {signedIn && !deadlinePassed ? (
             <Button variant="outline" onClick={handleSave} className="w-full sm:w-auto">
               {isSaved ? (
@@ -405,13 +425,13 @@ function JobDetail() {
               label={t("job.applicationDeadline")}
               value={stringValue(llm.application_deadline)}
             />
-            {applicationUrl && (
+            {officialApplicationUrl && (
               <div>
                 <p className="text-xs font-semibold uppercase text-muted-foreground">
                   {t("job.applyOnline")}
                 </p>
                 <a
-                  href={applicationUrl}
+                  href={officialApplicationUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-1 inline-flex items-center gap-1 text-sm text-primary hover:underline"
@@ -528,6 +548,16 @@ function stringList(value: unknown): string[] {
 
 function stringValue(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function safeExternalUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 function getRequirementsStatus(value: unknown): RequirementsStatus {

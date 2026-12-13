@@ -34,6 +34,7 @@ export const TeletalkListJobSchema = z
   .passthrough();
 
 export const TeletalkDetailSchema = TeletalkListJobSchema.extend({
+  organization_id: z.number().int().optional(),
   min_age: z.number().nullable().optional(),
   max_age: z.number().nullable().optional(),
   advertisement_file: z.string().nullable().optional(),
@@ -155,6 +156,8 @@ export function safeHttpUrl(value?: string | null): string | null {
   }
 }
 
-export function teletalkApplicationFallback(job: TeletalkListJob): string {
+export function teletalkApplicationFallback(
+  job: Pick<TeletalkListJob, "organization_id" | "job_id">,
+): string {
   return `${TELETALK_SITE_BASE}/jobs/government/${job.organization_id}?jobId=${encodeURIComponent(job.job_id)}`;
 }

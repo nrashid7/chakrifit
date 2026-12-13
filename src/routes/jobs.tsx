@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { LayoutDashboard, LogIn } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { useT } from "@/i18n";
 
 export const Route = createFileRoute("/jobs")({
@@ -17,6 +17,12 @@ function PublicJobsLayout() {
 
   useEffect(() => {
     let active = true;
+    if (!isSupabaseConfigured()) {
+      setSignedIn(false);
+      return () => {
+        active = false;
+      };
+    }
     supabase.auth.getUser().then(({ data }) => {
       if (active) setSignedIn(!!data.user);
     });

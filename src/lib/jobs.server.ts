@@ -17,6 +17,95 @@ const QUICK_MAX_LIMIT = 30;
 const TELETALK_PAGE_SIZE = 20;
 const FULL_CRAWL_MAX_PAGES = 100;
 
+export function isPublicDatabaseConfigured() {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+function toPreviewJob(job: TeletalkListJob | TeletalkDetail, detail?: TeletalkDetail | null) {
+  const source = detail ?? job;
+  const organizationId = source.organization_id ?? source.job_utilities_govtorganization?.id ?? 0;
+  const fallbackUrl = teletalkApplicationFallback({
+    organization_id: organizationId,
+    job_id: source.job_id,
+  });
+  const documentUrl = resolveTeletalkDocumentUrl(detail?.advertisement_file);
+  const applicationUrl =
+    safeHttpUrl(source.application_site) ?? safeHttpUrl(detail?.job_source) ?? fallbackUrl;
+  const now = new Date().toISOString();
+  return {
+    id: `teletalk:${source.id}`,
+    external_job_id: `teletalk:${source.id}`,
+    title: source.job_title,
+    title_bn: source.job_title_bn ?? null,
+    organization: source.job_utilities_govtorganization?.name ?? null,
+    organization_id: String(organizationId),
+    organization_name_bn: source.job_utilities_govtorganization?.name_bn ?? null,
+    source: "teletalk",
+    source_published_date: toIsoDate(detail?.advertisement_published_date ?? source.published_date),
+    source_status: detail?.status == null ? null : String(detail.status),
+    source_document_url: documentUrl,
+    application_url: applicationUrl,
+    description: detail
+      ? buildJobDescription({
+          advertisementNo: detail.advertisement_no,
+          parsed: null,
+          apiVacancy: detail.vacancy,
+        })
+      : null,
+    deadline: toIsoDate(source.deadline_date),
+    salary: null,
+    age_limit: {
+      min_age: detail?.min_age ?? null,
+      max_age: detail?.max_age ?? null,
+    },
+    education_requirements: {
+      required_degrees: [],
+      required_subjects: [],
+    },
+    experience_requirements: {
+      min_experience_years: null,
+      preferred_skills: [],
+    },
+    circular_url: documentUrl ?? fallbackUrl,
+    source_url: applicationUrl,
+    parsed_json: JSON.parse(
+      JSON.stringify({
+        api: { list: job, detail: detail ?? null },
+        requirements_status: "unknown",
+        enrichment_method: "none",
+        preview: true,
+      }),
+    ),
+    data_quality: {
+      requirements_status: "unknown",
+      extraction_method: "none",
+      preview: true,
+    },
+    is_active: true,
+    last_checked_at: now,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+async function listLiveTeletalkPreviewJobs() {
+  const { govtJobs } = await fetchTeletalkJobList(1, 24);
+  const today = new Date().toISOString().slice(0, 10);
+  return govtJobs
+    .filter((job) => !job.deadline_date || toIsoDate(job.deadline_date)! >= today)
+    .sort((left, right) =>
+      String(left.deadline_date ?? "9999").localeCompare(String(right.deadline_date ?? "9999")),
+    )
+    .map((job) => toPreviewJob(job));
+}
+
+async function getLiveTeletalkPreviewJob(id: string) {
+  const numericId = id.startsWith("teletalk:") ? id.slice("teletalk:".length) : id;
+  if (!/^\d+$/.test(numericId)) return null;
+  const detail = await fetchTeletalkJobDetail(numericId);
+  return detail ? toPreviewJob(detail, detail) : null;
+}
+
 export type CrawlMode = "quick" | "full";
 
 export type CrawlGovernmentJobsOptions = {
@@ -90,6 +179,12 @@ type MistralRequestContext = {
 };
 
 export async function listJobsFromDb() {
+  if (!isPublicDatabaseConfigured()) {
+    return {
+      jobs: await listLiveTeletalkPreviewJobs(),
+      sourceStatus: "live_preview" as const,
+    };
+  }
   const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabaseAdmin
     .from("jobs")
@@ -99,10 +194,13 @@ export async function listJobsFromDb() {
     .order("deadline", { ascending: true, nullsFirst: false })
     .limit(500);
   if (error) throw new Error(error.message);
-  return { jobs: data ?? [] };
+  return { jobs: data ?? [], sourceStatus: "database" as const };
 }
 
 export async function getJobFromDb(id: string) {
+  if (!isPublicDatabaseConfigured()) {
+    return { job: await getLiveTeletalkPreviewJob(id) };
+  }
   const { data: job, error } = await supabaseAdmin
     .from("jobs")
     .select("*")
@@ -116,7 +214,11 @@ export { fetchTeletalkJobDetail, fetchTeletalkJobList };
 
 function buildCircularUrl(detail: TeletalkDetail): string {
   return (
-    resolveTeletalkDocumentUrl(detail.advertisement_file) ?? teletalkApplicationFallback(detail)
+    resolveTeletalkDocumentUrl(detail.advertisement_file) ??
+    teletalkApplicationFallback({
+      organization_id: detail.organization_id ?? detail.job_utilities_govtorganization?.id ?? 0,
+      job_id: detail.job_id,
+    })
   );
 }
 

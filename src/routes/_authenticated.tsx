@@ -6,7 +6,7 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-chrome";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,7 @@ import { useT } from "@/i18n";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
+    if (!isSupabaseConfigured()) throw redirect({ to: "/login" });
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/login" });
   },

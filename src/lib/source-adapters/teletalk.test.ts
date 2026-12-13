@@ -47,6 +47,17 @@ describe("Teletalk source adapter", () => {
     expect(detail.status).toBe(5);
   });
 
+  it("accepts public detail payloads without a top-level organization_id", () => {
+    const { organization_id: _organizationId, ...detailWithoutOrganizationId } = listFixture;
+    const detail = TeletalkDetailSchema.parse({
+      ...detailWithoutOrganizationId,
+      advertisement_file: "public/uploads/governments/jobs/example.pdf",
+    });
+
+    expect(detail.organization_id).toBeUndefined();
+    expect(detail.job_utilities_govtorganization?.id).toBe(436);
+  });
+
   it("resolves relative Teletalk document paths to the official media host", () => {
     expect(
       resolveTeletalkDocumentUrl("public/uploads/governments/jobs/advertisement-1796886577495.pdf"),

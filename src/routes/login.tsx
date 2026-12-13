@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,15 +29,18 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const configured = isSupabaseConfigured();
 
   useEffect(() => {
+    if (!configured) return;
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) navigate({ to: "/dashboard", replace: true });
     });
-  }, [navigate]);
+  }, [configured, navigate]);
 
   async function handleSignup(e: FormEvent) {
     e.preventDefault();
+    if (!configured) return toast.error("Supabase is not configured in this environment.");
     setLoading(true);
     const { error } = await supabase.auth.signUp({
       email,
@@ -51,6 +54,7 @@ function LoginPage() {
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
+    if (!configured) return toast.error("Supabase is not configured in this environment.");
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
@@ -59,6 +63,7 @@ function LoginPage() {
   }
 
   async function handleGoogle() {
+    if (!configured) return toast.error("Supabase is not configured in this environment.");
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin + "/dashboard",
     });
@@ -116,6 +121,13 @@ function LoginPage() {
           </Link>
 
           <div className="rounded-xl border bg-card/95 p-6 shadow-xl shadow-primary/10">
+            {!configured && (
+              <div className="mb-5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-3 text-sm">
+                Account features are unavailable in this local environment because the Supabase URL
+                and publishable key are missing. Public live Teletalk listings are still available
+                from Browse Jobs.
+              </div>
+            )}
             <div className="mb-5">
               <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-primary">
                 <CheckCircle2 className="h-3.5 w-3.5" />

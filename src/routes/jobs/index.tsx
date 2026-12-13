@@ -29,7 +29,7 @@ import {
   Search,
 } from "lucide-react";
 import { eligibilityLabel, useLanguage, useT } from "@/i18n";
-import { supabase } from "@/integrations/supabase/client";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/jobs/")({
   head: () => ({ meta: [{ title: "Browse jobs | ChakriFit" }] }),
@@ -83,9 +83,11 @@ function JobsBrowser() {
   const auth = useQuery({
     queryKey: ["auth-user"],
     queryFn: async () => {
+      if (!isSupabaseConfigured()) return null;
       const { data } = await supabase.auth.getUser();
       return data.user;
     },
+    enabled: isSupabaseConfigured(),
     staleTime: 60_000,
   });
   const signedIn = !!auth.data;
@@ -129,6 +131,7 @@ function JobsBrowser() {
   }, [saved.data]);
 
   const allJobs = useMemo(() => (jobs.data?.jobs ?? []) as JobRow[], [jobs.data]);
+  const sourceStatus = jobs.data?.sourceStatus;
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -192,6 +195,13 @@ function JobsBrowser() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("jobs.title")} description={t("jobs.subtitle")} icon={Search} />
+
+      {sourceStatus === "live_preview" && (
+        <div className="rounded-lg border border-primary/20 bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">
+          Live official Teletalk listings are shown in read-only preview mode. Sign-in, saved jobs,
+          and profile matching become available after Supabase is configured.
+        </div>
+      )}
 
       <Surface>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
