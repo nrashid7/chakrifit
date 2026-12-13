@@ -115,9 +115,13 @@ function LoginPage() {
           <div>
             {!configured && (
               <div className="mb-6 border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm leading-6">
-                Account features are unavailable in this local environment because the Supabase URL
-                and publishable key are missing. Public live Teletalk listings are still available
-                from Browse Jobs.
+                {t("login.unavailableMessage")}{" "}
+                <Link
+                  to="/jobs"
+                  className="font-semibold text-primary underline underline-offset-4"
+                >
+                  {t("nav.browseJobs")}
+                </Link>
               </div>
             )}
             <div className="mb-5">

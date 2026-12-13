@@ -180,6 +180,8 @@ export const en = {
   "login.continueGoogle": "Continue with Google",
   "login.or": "or",
   "login.checkEmail": "Check your email to confirm your account.",
+  "login.unavailableMessage":
+    "Account features are unavailable because Supabase is not configured. Public job listings are still available here:",
   "login.heroBadge": "Resume to eligibility",
   "login.heroTitle": "Sign in to see which circulars actually fit.",
   "login.heroPrivate": "Private profile and resume storage",

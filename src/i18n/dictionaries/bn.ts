@@ -171,6 +171,8 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "login.continueGoogle": "Google দিয়ে চালিয়ে যান",
   "login.or": "অথবা",
   "login.checkEmail": "অ্যাকাউন্ট নিশ্চিত করতে ইমেইল দেখুন।",
+  "login.unavailableMessage":
+    "Supabase কনফিগার করা নেই, তাই অ্যাকাউন্টের সুবিধাগুলো পাওয়া যাচ্ছে না। তবে এখানে চাকরির বিজ্ঞপ্তি দেখা যাবে:",
   "login.heroBadge": "সিভি থেকে যোগ্যতা",
   "login.heroTitle": "কোন বিজ্ঞপ্তি আপনার জন্য — দেখতে সাইন ইন করুন।",
   "login.heroPrivate": "ব্যক্তিগত প্রোফাইল ও সিভি সংরক্ষণ",
