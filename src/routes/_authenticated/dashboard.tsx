@@ -35,7 +35,12 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 type MatchRow = {
   id: string;
   score: number;
-  eligibility_status: "eligible" | "partial" | "not_eligible";
+  eligibility_status:
+    | "eligible"
+    | "potentially_eligible"
+    | "needs_verification"
+    | "not_eligible"
+    | "insufficient_information";
   explanation: string | null;
   job: {
     id: string;
@@ -125,7 +130,12 @@ function Dashboard() {
 
   const all = (matches.data?.matches ?? []) as MatchRow[];
   const eligible = all.filter((m) => m.eligibility_status === "eligible");
-  const partial = all.filter((m) => m.eligibility_status === "partial");
+  const review = all.filter(
+    (m) =>
+      m.eligibility_status === "potentially_eligible" ||
+      m.eligibility_status === "needs_verification" ||
+      m.eligibility_status === "insufficient_information",
+  );
   const bestScore = all.length ? Math.max(...all.map((m) => m.score)) : 0;
 
   const headerActions = (
@@ -199,7 +209,7 @@ function Dashboard() {
       <div className="mt-6 grid gap-3 sm:grid-cols-4">
         <MetricTile label={t("dash.totalScored")} value={all.length} />
         <MetricTile label={t("dash.eligible")} value={eligible.length} tone="success" />
-        <MetricTile label={t("dash.partial")} value={partial.length} tone="warning" />
+        <MetricTile label={t("dash.partial")} value={review.length} tone="warning" />
         <MetricTile label={t("dash.bestScore")} value={`${bestScore}%`} />
       </div>
 
@@ -230,7 +240,7 @@ function Dashboard() {
           />
           <Section
             title={t("dash.worthReviewing")}
-            items={partial.slice(0, 3)}
+            items={review.slice(0, 3)}
             tone="warning"
             toggleFn={toggleFn}
             explainFn={explainFn}
@@ -572,7 +582,10 @@ function parseCrawlStrategy(errors: CrawlRun["errors"]) {
       mode?: string;
       enriched?: number;
       ocr_attempts?: number;
+      llm_extraction_attempts?: number;
+      cached_documents?: number;
       skipped_enrichment?: number;
+      deactivated?: number;
     };
   } catch {
     return null;
@@ -654,8 +667,11 @@ function CrawlStatusPanel({ run, isLoading }: { run: CrawlRun | null; isLoading:
       {strategy && (
         <div className="mt-5 grid gap-3 sm:grid-cols-4">
           <Metric label="OCR attempts" value={strategy.ocr_attempts ?? 0} />
+          <Metric label="LLM extractions" value={strategy.llm_extraction_attempts ?? 0} />
+          <Metric label="OCR cache hits" value={strategy.cached_documents ?? 0} />
           <Metric label="Enriched" value={strategy.enriched ?? 0} tone="success" />
           <Metric label="Skipped OCR" value={strategy.skipped_enrichment ?? 0} />
+          <Metric label="Deactivated" value={strategy.deactivated ?? 0} />
           <Metric label="Mode" value={strategy.mode ?? "quick"} />
         </div>
       )}

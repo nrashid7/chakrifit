@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, Surface } from "@/components/app-ui";
 import { toast } from "sonner";
-import { useT, eligibilityLabel } from "@/i18n";
+import { useLanguage, useT, eligibilityLabel } from "@/i18n";
 import {
   ArrowLeft,
   BookmarkCheck,
@@ -20,22 +20,29 @@ import {
   ExternalLink,
   FileText,
   GraduationCap,
+  LogIn,
   Loader2,
   RefreshCw,
   ShieldCheck,
   Timer,
 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 type RequirementsStatus = "parsed" | "partial" | "unknown";
 
 type JobDetailRow = {
   id: string;
   title: string;
+  title_bn: string | null;
   organization: string | null;
+  organization_name_bn: string | null;
   deadline: string | null;
   salary: string | null;
   description: string | null;
   circular_url: string | null;
+  application_url: string | null;
+  source_published_date: string | null;
+  is_active: boolean;
   age_limit: { min_age?: number | null; max_age?: number | null } | null;
   education_requirements: { required_degrees?: string[]; required_subjects?: string[] } | null;
   experience_requirements: {
@@ -45,31 +52,88 @@ type JobDetailRow = {
   parsed_json: unknown;
 };
 
-export const Route = createFileRoute("/_authenticated/jobs/$jobId")({
-  head: ({ params }) => ({
-    meta: [
-      { title: "Job | ChakriFit" },
-      { name: "description", content: `Eligibility details for job ${params.jobId} on ChakriFit.` },
-    ],
-  }),
+export const Route = createFileRoute("/jobs/$jobId")({
+  loader: ({ context, params }) =>
+    context.queryClient.ensureQueryData({
+      queryKey: ["job", params.jobId],
+      queryFn: () => getJob({ data: { id: params.jobId } }),
+    }),
+  head: ({ loaderData }) => {
+    const job = loaderData?.job as
+      | {
+          title?: string;
+          organization?: string | null;
+          description?: string | null;
+          deadline?: string | null;
+          is_active?: boolean;
+        }
+      | null
+      | undefined;
+    const title = job?.title ? `${job.title} | ChakriFit` : "Government job | ChakriFit";
+    const description =
+      job?.description?.replace(/\s+/g, " ").slice(0, 155) ||
+      "View official circular details, deadlines, and eligibility guidance on ChakriFit.";
+    const expired = !!job?.deadline && new Date(`${job.deadline}T23:59:59+06:00`) < new Date();
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "article" },
+        ...(expired || job?.is_active === false
+          ? [{ name: "robots", content: "noindex,follow" }]
+          : []),
+      ],
+    };
+  },
   component: JobDetail,
 });
 
 function JobDetail() {
-  const { jobId } = useParams({ from: "/_authenticated/jobs/$jobId" });
+  const { jobId } = useParams({ from: "/jobs/$jobId" });
   const t = useT();
+  const { language } = useLanguage();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const jobFn = useServerFn(getJob);
+  const initialJob = Route.useLoaderData();
   const matchesFn = useServerFn(listMatches);
   const savedFn = useServerFn(listSaved);
   const toggleFn = useServerFn(toggleSave);
   const adminFn = useServerFn(amIAdmin);
   const reparseFn = useServerFn(reparsePdf);
 
-  const job = useQuery({ queryKey: ["job", jobId], queryFn: () => jobFn({ data: { id: jobId } }) });
-  const matches = useQuery({ queryKey: ["matches"], queryFn: () => matchesFn() });
-  const saved = useQuery({ queryKey: ["saved"], queryFn: () => savedFn() });
-  const admin = useQuery({ queryKey: ["am-i-admin"], queryFn: () => adminFn() });
+  const auth = useQuery({
+    queryKey: ["auth-user"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user;
+    },
+    staleTime: 60_000,
+  });
+  const signedIn = !!auth.data;
+  const job = useQuery({
+    queryKey: ["job", jobId],
+    queryFn: () => jobFn({ data: { id: jobId } }),
+    initialData: initialJob,
+    staleTime: 60_000,
+  });
+  const matches = useQuery({
+    queryKey: ["matches"],
+    queryFn: () => matchesFn(),
+    enabled: signedIn,
+  });
+  const saved = useQuery({
+    queryKey: ["saved"],
+    queryFn: () => savedFn(),
+    enabled: signedIn,
+  });
+  const admin = useQuery({
+    queryKey: ["am-i-admin"],
+    queryFn: () => adminFn(),
+    enabled: signedIn,
+  });
 
   const reparse = useMutation({
     mutationFn: () => reparseFn({ data: { jobId } }),
@@ -132,6 +196,10 @@ function JobDetail() {
     hasAny(llm.selection_process) || documentsRequired.length > 0 || specialConditions.length > 0;
 
   async function handleSave() {
+    if (!signedIn) {
+      navigate({ to: "/login" });
+      return;
+    }
     const r = await toggleFn({ data: { jobId } });
     toast.success(r.saved ? t("common.saved") : t("common.removed"));
     qc.invalidateQueries({ queryKey: ["saved"] });
@@ -144,25 +212,56 @@ function JobDetail() {
           max: String(j.age_limit?.max_age ?? t("job.anyAge")),
         })
       : requirementFallback(requirementsStatus, t);
+  const deadlinePassed = !!j.deadline && new Date(`${j.deadline}T23:59:59+06:00`) < new Date();
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: j.title,
+    description: j.description || `Official circular for ${j.title}.`,
+    datePosted: j.source_published_date ?? undefined,
+    validThrough: j.deadline ? `${j.deadline}T23:59:59+06:00` : undefined,
+    employmentType: "FULL_TIME",
+    hiringOrganization: {
+      "@type": "Organization",
+      name: j.organization ?? "Bangladesh government",
+    },
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        addressCountry: "BD",
+      },
+    },
+  }).replace(/</g, "\\u003c");
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {j.is_active && !deadlinePassed && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      )}
       <Link
-        to="/dashboard"
+        to={signedIn ? "/dashboard" : "/jobs"}
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="mr-1 h-3 w-3" /> {t("common.backToDashboard")}
+        <ArrowLeft className="mr-1 h-3 w-3" />{" "}
+        {signedIn ? t("common.backToDashboard") : t("nav.browseJobs")}
       </Link>
 
       <PageHeader
-        title={j.title}
+        title={language === "bn" && j.title_bn ? j.title_bn : j.title}
         description={statusNote(requirementsStatus, t)}
         actions={
           myMatch && (
             <div className="rounded-xl border bg-background/80 p-4 text-center shadow-sm">
               <p className="text-xs font-semibold text-muted-foreground">{t("common.yourScore")}</p>
               <div
-                className={`mt-2 text-5xl font-bold tabular-nums ${myMatch.eligibility_status === "eligible" ? "text-success" : myMatch.eligibility_status === "partial" ? "text-warning-foreground" : "text-muted-foreground"}`}
+                className={`mt-2 text-5xl font-bold tabular-nums ${
+                  myMatch.eligibility_status === "eligible"
+                    ? "text-success"
+                    : myMatch.eligibility_status === "not_eligible"
+                      ? "text-muted-foreground"
+                      : "text-warning-foreground"
+                }`}
               >
                 {myMatch.score}%
               </div>
@@ -181,16 +280,19 @@ function JobDetail() {
                 </Badge>
               )}
               {j.deadline && (
-                <Badge variant="secondary">
+                <Badge variant={deadlinePassed ? "outline" : "secondary"}>
                   <CalendarClock className="h-3 w-3" />
-                  {t("common.deadline")} {j.deadline}
+                  {deadlinePassed ? "Deadline passed" : t("common.deadline")} {j.deadline}
                 </Badge>
               )}
+              {!j.is_active && <Badge variant="outline">No longer active</Badge>}
               {j.salary && <Badge variant="outline">{j.salary}</Badge>}
               <RequirementsBadge status={requirementsStatus} t={t} />
             </div>
             <p className="mt-2 text-muted-foreground">
-              {j.organization ?? t("common.bangladeshGov")}
+              {language === "bn" && j.organization_name_bn
+                ? j.organization_name_bn
+                : (j.organization ?? t("common.bangladeshGov"))}
             </p>
           </div>
         </div>
@@ -202,10 +304,23 @@ function JobDetail() {
               </Button>
             </a>
           )}
-          <Button variant="outline" onClick={handleSave} className="w-full sm:w-auto">
-            {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
-            {isSaved ? t("common.saved") : t("job.saveJob")}
-          </Button>
+          {signedIn && !deadlinePassed ? (
+            <Button variant="outline" onClick={handleSave} className="w-full sm:w-auto">
+              {isSaved ? (
+                <BookmarkCheck className="h-4 w-4" />
+              ) : (
+                <BookmarkPlus className="h-4 w-4" />
+              )}
+              {isSaved ? t("common.saved") : t("job.saveJob")}
+            </Button>
+          ) : !deadlinePassed ? (
+            <Link to="/login">
+              <Button variant="outline" className="w-full sm:w-auto">
+                <LogIn className="h-4 w-4" />
+                {t("nav.getStarted")}
+              </Button>
+            </Link>
+          ) : null}
           {admin.data?.isAdmin && (
             <Button
               variant="outline"

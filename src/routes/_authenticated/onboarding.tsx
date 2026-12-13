@@ -56,6 +56,7 @@ function Onboarding() {
   const [resumePath, setResumePath] = useState<string | null>(null);
   const [extractedText, setExtractedText] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
+  const [dob, setDob] = useState("");
   const [age, setAge] = useState<number | "">("");
   const [location, setLocation] = useState("");
   const [skills, setSkills] = useState("");
@@ -84,6 +85,7 @@ function Onboarding() {
 
       const parsed = (await parseFn({ data: { text } })) as ParsedResumeData;
       setFullName(parsed.full_name ?? "");
+      setDob(parsed.dob ?? "");
       setAge(parsed.age ?? "");
       setLocation(parsed.location ?? "");
       setSkills((parsed.skills ?? []).join(", "));
@@ -105,6 +107,7 @@ function Onboarding() {
       return saveFn({
         data: {
           full_name: fullName || null,
+          dob: dob || null,
           age: age === "" ? null : Number(age),
           location: location || null,
           skills: skills
@@ -219,6 +222,10 @@ function Onboarding() {
               <div>
                 <Label>{t("onboard.location")}</Label>
                 <Input value={location} onChange={(e) => setLocation(e.target.value)} />
+              </div>
+              <div>
+                <Label>{t("onboard.dob")}</Label>
+                <Input type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
               </div>
               <div>
                 <Label>{t("onboard.age")}</Label>

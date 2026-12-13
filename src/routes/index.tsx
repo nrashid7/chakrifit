@@ -54,6 +54,11 @@ function Landing() {
       <SiteHeader
         right={
           <>
+            <Link to="/jobs">
+              <Button variant="ghost" size="sm">
+                {t("nav.browseJobs")}
+              </Button>
+            </Link>
             <Link to="/login">
               <Button variant="ghost" size="sm">
                 {t("nav.logIn")}
@@ -87,11 +92,11 @@ function Landing() {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <a href="#workflow">
+              <Link to="/jobs">
                 <Button size="lg" variant="outline" className="w-full bg-card/80 sm:w-auto">
-                  {t("landing.seeWorkflow")}
+                  {t("nav.browseJobs")}
                 </Button>
-              </a>
+              </Link>
             </div>
             <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
               <TrustItem icon={ShieldCheck} label={t("landing.trustIndependent")} />

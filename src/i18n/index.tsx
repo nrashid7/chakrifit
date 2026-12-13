@@ -94,7 +94,10 @@ export function eligibilityLabel(
   t: (key: TranslationKey, params?: Record<string, string | number>) => string,
 ) {
   if (status === "eligible") return t("status.eligible");
-  if (status === "partial") return t("status.partial");
+  if (status === "potentially_eligible" || status === "partial")
+    return t("status.potentiallyEligible");
+  if (status === "needs_verification") return t("status.needsVerification");
+  if (status === "insufficient_information") return t("status.insufficientInformation");
   if (status === "not_eligible") return t("status.notEligible");
   return status.replace("_", " ");
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -24,20 +24,29 @@ import {
   BookmarkPlus,
   CalendarClock,
   ExternalLink,
+  LogIn,
   Loader2,
   Search,
 } from "lucide-react";
-import { eligibilityLabel, useT } from "@/i18n";
+import { eligibilityLabel, useLanguage, useT } from "@/i18n";
+import { supabase } from "@/integrations/supabase/client";
 
-export const Route = createFileRoute("/_authenticated/jobs/")({
+export const Route = createFileRoute("/jobs/")({
   head: () => ({ meta: [{ title: "Browse jobs | ChakriFit" }] }),
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData({
+      queryKey: ["jobs"],
+      queryFn: () => listJobs(),
+    }),
   component: JobsBrowser,
 });
 
 type JobRow = {
   id: string;
   title: string;
+  title_bn: string | null;
   organization: string | null;
+  organization_name_bn: string | null;
   deadline: string | null;
   salary: string | null;
   circular_url: string | null;
@@ -49,7 +58,12 @@ type RequirementsStatus = "parsed" | "partial" | "unknown";
 
 type MatchInfo = {
   score: number;
-  status: "eligible" | "partial" | "not_eligible";
+  status:
+    | "eligible"
+    | "potentially_eligible"
+    | "needs_verification"
+    | "not_eligible"
+    | "insufficient_information";
 };
 
 type Filter = "all" | "eligible" | "partial" | "not_eligible" | "saved" | "deadline_soon";
@@ -57,15 +71,40 @@ type Sort = "deadline_asc" | "score_desc" | "newest";
 
 function JobsBrowser() {
   const t = useT();
+  const { language } = useLanguage();
+  const navigate = useNavigate();
   const qc = useQueryClient();
+  const initialJobs = Route.useLoaderData();
   const listJobsFn = useServerFn(listJobs);
   const listMatchesFn = useServerFn(listMatches);
   const listSavedFn = useServerFn(listSaved);
   const toggleFn = useServerFn(toggleSave);
 
-  const jobs = useQuery({ queryKey: ["jobs"], queryFn: () => listJobsFn() });
-  const matches = useQuery({ queryKey: ["matches"], queryFn: () => listMatchesFn() });
-  const saved = useQuery({ queryKey: ["saved"], queryFn: () => listSavedFn() });
+  const auth = useQuery({
+    queryKey: ["auth-user"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user;
+    },
+    staleTime: 60_000,
+  });
+  const signedIn = !!auth.data;
+  const jobs = useQuery({
+    queryKey: ["jobs"],
+    queryFn: () => listJobsFn(),
+    initialData: initialJobs,
+    staleTime: 60_000,
+  });
+  const matches = useQuery({
+    queryKey: ["matches"],
+    queryFn: () => listMatchesFn(),
+    enabled: signedIn,
+  });
+  const saved = useQuery({
+    queryKey: ["saved"],
+    queryFn: () => listSavedFn(),
+    enabled: signedIn,
+  });
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -101,7 +140,14 @@ function JobsBrowser() {
       }
       const m = matchByJob.get(j.id);
       if (filter === "eligible" && m?.status !== "eligible") return false;
-      if (filter === "partial" && m?.status !== "partial") return false;
+      if (
+        filter === "partial" &&
+        m?.status !== "potentially_eligible" &&
+        m?.status !== "needs_verification" &&
+        m?.status !== "insufficient_information"
+      ) {
+        return false;
+      }
       if (filter === "not_eligible" && m?.status !== "not_eligible") return false;
       if (filter === "saved" && !savedSet.has(j.id)) return false;
       if (filter === "deadline_soon") {
@@ -164,7 +210,7 @@ function JobsBrowser() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="deadline_asc">{t("jobs.sort.deadline")}</SelectItem>
-              <SelectItem value="score_desc">{t("jobs.sort.score")}</SelectItem>
+              {signedIn && <SelectItem value="score_desc">{t("jobs.sort.score")}</SelectItem>}
               <SelectItem value="newest">{t("jobs.sort.newest")}</SelectItem>
             </SelectContent>
           </Select>
@@ -175,12 +221,16 @@ function JobsBrowser() {
             <TabsTrigger value="all">
               {t("jobs.filter.all")} ({allJobs.length})
             </TabsTrigger>
-            <TabsTrigger value="eligible">{t("jobs.filter.eligible")}</TabsTrigger>
-            <TabsTrigger value="partial">{t("jobs.filter.partial")}</TabsTrigger>
-            <TabsTrigger value="not_eligible">{t("jobs.filter.notEligible")}</TabsTrigger>
-            <TabsTrigger value="saved">
-              {t("jobs.filter.saved")} ({savedSet.size})
-            </TabsTrigger>
+            {signedIn && (
+              <>
+                <TabsTrigger value="eligible">{t("jobs.filter.eligible")}</TabsTrigger>
+                <TabsTrigger value="partial">{t("jobs.filter.partial")}</TabsTrigger>
+                <TabsTrigger value="not_eligible">{t("jobs.filter.notEligible")}</TabsTrigger>
+                <TabsTrigger value="saved">
+                  {t("jobs.filter.saved")} ({savedSet.size})
+                </TabsTrigger>
+              </>
+            )}
             <TabsTrigger value="deadline_soon">{t("jobs.filter.deadlineSoon")}</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -229,12 +279,14 @@ function JobsBrowser() {
                       className="group mt-3 inline-flex max-w-full items-center gap-2"
                     >
                       <h3 className="truncate text-lg font-semibold group-hover:underline">
-                        {j.title}
+                        {language === "bn" && j.title_bn ? j.title_bn : j.title}
                       </h3>
                       <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
                     </Link>
                     <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {j.organization ?? t("common.bangladeshGov")}
+                      {language === "bn" && j.organization_name_bn
+                        ? j.organization_name_bn
+                        : (j.organization ?? t("common.bangladeshGov"))}
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-end">
@@ -260,18 +312,29 @@ function JobsBrowser() {
                           </Button>
                         </a>
                       )}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={isSaved ? t("common.saved") : t("job.saveJob")}
-                        onClick={() => handleToggle(j.id)}
-                      >
-                        {isSaved ? (
-                          <BookmarkCheck className="h-4 w-4 text-primary" />
-                        ) : (
-                          <BookmarkPlus className="h-4 w-4" />
-                        )}
-                      </Button>
+                      {signedIn ? (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={isSaved ? t("common.saved") : t("job.saveJob")}
+                          onClick={() => handleToggle(j.id)}
+                        >
+                          {isSaved ? (
+                            <BookmarkCheck className="h-4 w-4 text-primary" />
+                          ) : (
+                            <BookmarkPlus className="h-4 w-4" />
+                          )}
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate({ to: "/login" })}
+                        >
+                          <LogIn className="h-4 w-4" />
+                          {t("nav.getStarted")}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
