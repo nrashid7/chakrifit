@@ -26,7 +26,7 @@ export const listMatches = createServerFn({ method: "GET" })
 
 export const explainMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ matchId: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ matchId: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: match } = await supabase
@@ -38,17 +38,23 @@ export const explainMatch = createServerFn({ method: "POST" })
     if (!match) throw new Error("Match not found");
     if (match.explanation) return { explanation: match.explanation };
 
-    const reasons = (match.reasons ?? { positives: [], negatives: [] }) as {
+    const reasons = (match.reasons ?? {
+      positives: [],
+      negatives: [],
+      missing: [],
+      verification: [],
+    }) as {
       positives?: string[];
       negatives?: string[];
+      missing?: string[];
+      verification?: string[];
     };
-    const text = await explainEligibilityMatch({
-      title: match.job.title,
-      organization: match.job.organization ?? null,
+    const text = explainEligibilityMatch({
       status: match.eligibility_status,
-      score: match.score,
       positives: reasons.positives ?? [],
       negatives: reasons.negatives ?? [],
+      missing: reasons.missing ?? [],
+      verification: reasons.verification ?? [],
     });
 
     await supabaseAdmin.from("matches").update({ explanation: text }).eq("id", match.id);

@@ -17,6 +17,21 @@ manager for your runtime.
 Do not expose these values in client-side code or commit real values to the
 repository.
 
+## 1a. Apply Database Migration
+
+Apply:
+
+```text
+supabase/migrations/20261212210000_revival_foundation.sql
+```
+
+before deploying this application version. The migration is additive and adds
+canonical Teletalk fields, active-job lifecycle fields, OCR document caching,
+five-state match statuses, and tighter crawl-run access.
+
+Run the migration on a staging project first. Do not edit production data or
+replay historical migrations blindly.
+
 ## 2. Required Supabase Edge Function Secrets
 
 Set these in your Supabase project dashboard under Edge Functions Secrets.

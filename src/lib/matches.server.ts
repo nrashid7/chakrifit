@@ -1,7 +1,4 @@
-import { generateText } from "ai";
-
 import { computeMatch, type JobRequirements, type ParsedProfile } from "./matching";
-import { createLovableAiGatewayProvider, requireLovableApiKey } from "./ai-gateway.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 type JobRow = {
@@ -11,6 +8,7 @@ type JobRow = {
   age_limit: unknown;
   education_requirements: unknown;
   experience_requirements: unknown;
+  parsed_json: unknown;
 };
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -23,6 +21,10 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === "number" ? value : null;
 }
 
+function stringOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 function stringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
@@ -33,14 +35,31 @@ function jobToRequirements(job: JobRow): JobRequirements {
   const age = asRecord(job.age_limit);
   const education = asRecord(job.education_requirements);
   const experience = asRecord(job.experience_requirements);
+  const parsedJson = asRecord(job.parsed_json);
+  const llm = asRecord(parsedJson.llm);
+  const rawStatus = stringOrNull(parsedJson.requirements_status);
+  const requirementsStatus =
+    rawStatus === "parsed" || rawStatus === "partial" || rawStatus === "unknown"
+      ? rawStatus
+      : "unknown";
 
   return {
+    requirements_status: requirementsStatus,
+    confidence: numberOrNull(llm.confidence_score) ?? numberOrNull(llm.post_match_confidence),
     max_age: numberOrNull(age.max_age),
     min_age: numberOrNull(age.min_age),
+    age_cutoff_date: stringOrNull(llm.age_cutoff_date),
+    age_relaxation: stringOrNull(llm.age_relaxation),
     required_degrees: stringArray(education.required_degrees),
     required_subjects: stringArray(education.required_subjects),
+    minimum_gpa_or_class: stringOrNull(llm.minimum_gpa_or_class),
+    education_notes: stringOrNull(llm.education_notes),
     min_experience_years: numberOrNull(experience.min_experience_years),
     preferred_skills: stringArray(experience.preferred_skills),
+    district_restrictions: stringOrNull(llm.district_restrictions),
+    gender_restrictions: stringOrNull(llm.gender_restrictions),
+    quota_info: stringOrNull(llm.quota_info),
+    special_conditions: stringArray(llm.special_conditions),
   };
 }
 
@@ -52,7 +71,12 @@ export function buildMatchRows({
   jobs,
 }: {
   userId: string;
-  profile: { age: number | null; location: string | null; skills: string[] | null };
+  profile: {
+    dob?: string | null;
+    age: number | null;
+    location: string | null;
+    skills: string[] | null;
+  };
   education: Array<{
     degree: string | null;
     subject: string | null;
@@ -67,6 +91,7 @@ export function buildMatchRows({
   jobs: JobRow[];
 }) {
   const parsedProfile: ParsedProfile = {
+    dob: profile.dob ?? undefined,
     age: profile.age,
     location: profile.location ?? undefined,
     skills: profile.skills ?? [],
@@ -91,69 +116,44 @@ export function buildMatchRows({
       score: result.score,
       eligibility_status: result.status,
       reasons: result.reasons,
-      explanation: null as string | null,
+      requirements: result.requirements,
+      explanation: result.explanation,
       _job_title: job.title ?? "Position",
       _job_org: job.organization ?? null,
     };
   });
 }
 
-export async function explainEligibilityMatch({
-  title,
-  organization,
+export function explainEligibilityMatch({
   status,
-  score,
   positives,
   negatives,
+  missing,
+  verification,
 }: {
-  title: string;
-  organization: string | null;
   status: string;
-  score: number;
   positives: string[];
   negatives: string[];
+  missing: string[];
+  verification: string[];
 }) {
-  const gateway = createLovableAiGatewayProvider(requireLovableApiKey());
-  const model = gateway("google/gemini-3-flash-preview");
-  const { text } = await generateText({
-    model,
-    system:
-      "You explain Bangladesh government job eligibility in plain, friendly English. " +
-      "Be concise (≤6 short bullet points). Use 'You' to address the user. " +
-      "Start with strengths, then any disqualifiers. No fluff, no salutations.",
-    prompt:
-      `Job: ${title} at ${organization ?? "—"}\n` +
-      `Status: ${status} (score ${score}/100)\n\n` +
-      `Why you match:\n${positives.map((item) => `- ${item}`).join("\n")}\n\n` +
-      `Why you may not:\n${negatives.map((item) => `- ${item}`).join("\n")}\n\n` +
-      "Write the final user-facing explanation now.",
-  });
+  const summary =
+    status === "eligible"
+      ? "The available official requirements appear to be met."
+      : status === "potentially_eligible"
+        ? "You appear to meet the known requirements, but the circular data is incomplete."
+        : status === "needs_verification"
+          ? "Some requirements need manual verification before you can rely on this match."
+          : status === "not_eligible"
+            ? "At least one mandatory requirement does not match your profile."
+            : "There is not enough information to assess this match reliably.";
 
-  return text;
-}
-
-// Limit concurrency for AI calls
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T, idx: number) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length);
-  let cursor = 0;
-  async function worker() {
-    while (true) {
-      const i = cursor++;
-      if (i >= items.length) return;
-      try {
-        results[i] = await fn(items[i], i);
-      } catch (e) {
-        // swallow per-item failures; explanation stays null
-        results[i] = undefined as unknown as R;
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
+  const lines = [summary];
+  if (positives.length) lines.push(`Met: ${positives[0]}`);
+  if (negatives.length) lines.push(`Not met: ${negatives[0]}`);
+  if (missing.length) lines.push(`Missing profile or circular data: ${missing[0]}`);
+  if (verification.length) lines.push(`Verify: ${verification[0]}`);
+  return lines.join("\n");
 }
 
 /**
@@ -191,29 +191,6 @@ export async function recomputeMatchesForUser(userId: string) {
     education: education ?? [],
     experience: experience ?? [],
     jobs,
-  });
-
-  // Pre-generate explanations for only the top 10 eligible/partial matches.
-  const explainCandidates = rows
-    .map((r, idx) => ({ r, idx }))
-    .filter(({ r }) => r.eligibility_status !== "not_eligible")
-    .sort((a, b) => b.r.score - a.r.score)
-    .slice(0, 10);
-
-  const explanations = await mapWithConcurrency(explainCandidates, 4, async ({ r }) => {
-    return explainEligibilityMatch({
-      title: r._job_title,
-      organization: r._job_org,
-      status: r.eligibility_status,
-      score: r.score,
-      positives: r.reasons.positives ?? [],
-      negatives: r.reasons.negatives ?? [],
-    });
-  });
-
-  explainCandidates.forEach(({ idx }, i) => {
-    const text = explanations[i];
-    if (typeof text === "string") rows[idx].explanation = text;
   });
 
   // Strip helper-only fields before insert

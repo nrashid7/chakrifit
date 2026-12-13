@@ -17,7 +17,7 @@ export const listSaved = createServerFn({ method: "GET" })
 
 export const toggleSave = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ jobId: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ jobId: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: existing } = await supabase
@@ -39,9 +39,7 @@ export const toggleSave = createServerFn({ method: "POST" })
 
 export const setApplied = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ jobId: z.string(), applied: z.boolean() }).parse(input),
-  )
+  .validator((input: unknown) => z.object({ jobId: z.string(), applied: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase

@@ -23,7 +23,7 @@ type JobForReparse = {
 
 export const reparsePdf = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ jobId: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ jobId: z.string() }).parse(input))
   .handler(async ({ data, context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
     const { data: userData } = await context.supabase.auth.getUser();
@@ -93,6 +93,15 @@ export const reparsePdf = createServerFn({ method: "POST" })
           apiVacancy: stringOrNull(apiDetail.vacancy),
         }),
         parsed_json: nextParsedJson,
+        source_document_url: pdfUrl,
+        last_checked_at: new Date().toISOString(),
+        data_quality: {
+          requirements_status: status,
+          extraction_method: parsed ? "mistral_ocr" : "failed",
+          post_match_confidence: parsed?.post_match_confidence ?? null,
+          confidence_score: parsed?.confidence_score ?? null,
+          last_successful_extraction_at: parsed ? new Date().toISOString() : null,
+        },
       })
       .eq("id", row.id);
     if (updateError) throw new Error(updateError.message);

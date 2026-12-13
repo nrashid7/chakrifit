@@ -14,7 +14,7 @@ export const listJobs = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 export const getJob = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ id: z.string() }).parse(input))
   .handler(async ({ data }) => {
     return getJobFromDb(data.id);
   });
@@ -36,7 +36,7 @@ const crawlJobsInputSchema = z.object({
 // Admin-only manual crawler.
 export const crawlJobs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => crawlJobsInputSchema.parse(input ?? {}))
+  .validator((input: unknown) => crawlJobsInputSchema.parse(input ?? {}))
   .handler(async ({ data, context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
     const { data: userData } = await context.supabase.auth.getUser();
@@ -64,7 +64,7 @@ export const latestCrawlRun = createServerFn({ method: "GET" })
 
 export const cancelCrawlRun = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ runId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ runId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
     const { data: userData } = await context.supabase.auth.getUser();

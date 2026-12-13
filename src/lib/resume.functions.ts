@@ -10,16 +10,14 @@ export type { ParsedResumeData };
 
 export const parseResumeText = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ text: z.string().min(20).max(50000) }).parse(input),
-  )
+  .validator((input: unknown) => z.object({ text: z.string().min(20).max(50000) }).parse(input))
   .handler(async ({ data }) => {
     return parseResumeTextWithAi(data.text);
   });
 
 export const saveProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     SaveProfileSchema.extend({ recompute: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {

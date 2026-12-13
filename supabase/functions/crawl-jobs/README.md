@@ -8,10 +8,11 @@ admin crawler:
 1. Fetch jobs from the public Teletalk Alljobs API.
 2. Fetch each official public-details payload.
 3. Resolve `advertisement_file` to the official Teletalk PDF under `/media/`.
-4. Use Mistral OCR to extract PDF markdown.
-5. Use Mistral Small JSON mode to extract education, experience, age, salary,
+4. Reuse cached OCR text for the official document when available.
+5. Run Mistral OCR only when the document has not been read before.
+6. Use Mistral Small JSON mode to extract education, experience, age, salary,
    quota, vacancy, and fee fields.
-6. Upsert into `public.jobs` using `external_job_id = teletalk:{id}`.
+7. Upsert into `public.jobs` using `external_job_id = teletalk:{id}`.
 
 The OCR request sends the PDF as:
 
@@ -78,7 +79,14 @@ select cron.unschedule('chakrifit-crawl-daily');
 ## Cost Controls
 
 - At most 20 PDFs are enriched per run.
+- OCR text is cached in `public.source_documents` by official document URL and is
+  reused for every position in the same circular.
+- OCR attempts and post-specific extraction attempts have separate counters.
 - Existing rows with the same `circular_pdf_url` and
   `requirements_status = parsed` are not re-parsed.
-- OCR calls are sequential with a one second delay.
+- OCR calls are sequential with a one-second delay.
 - API-only rows are still saved if OCR fails.
+
+The function writes canonical Bangla title, organization ID, application URL,
+source publication date, active state, last-checked time, and data-quality
+metadata. Apply the revival migration before invoking this version.

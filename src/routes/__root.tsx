@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -35,12 +35,16 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+  const normalizedError = useMemo(
+    () => (error instanceof Error ? error : new Error(String(error))),
+    [error],
+  );
+  console.error(normalizedError);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    reportLovableError(normalizedError, { boundary: "tanstack_root_error_component" });
+  }, [normalizedError]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -78,23 +82,26 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ChakriFit | AI job eligibility for Bangladesh government roles" },
+      { title: "ChakriFit | Bangladesh government jobs and eligibility" },
       {
         name: "description",
-        content: "AI-powered app matches users to Bangladesh government jobs based on their CV.",
+        content:
+          "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
       },
       { name: "author", content: "ChakriFit" },
       { property: "og:title", content: "ChakriFit" },
       {
         property: "og:description",
-        content: "AI-powered app matches users to Bangladesh government jobs based on their CV.",
+        content:
+          "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "ChakriFit" },
       {
         name: "twitter:description",
-        content: "AI-powered app matches users to Bangladesh government jobs based on their CV.",
+        content:
+          "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
       },
       {
         property: "og:image",

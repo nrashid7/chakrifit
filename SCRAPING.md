@@ -69,11 +69,14 @@ The Teletalk API provides listing metadata, while education, experience, quota,
 fee, and salary details often live inside the official advertisement PDF. When
 `MISTRAL_API_KEY` is configured, ChakriFit:
 
-1. Sends the official PDF URL to Mistral OCR (`mistral-ocr-latest`).
-2. Combines the returned page markdown.
-3. Sends the markdown to Mistral Small (`mistral-small-latest`) with JSON
+1. Checks `source_documents` for previously extracted OCR text.
+2. Sends an uncached official PDF URL to Mistral OCR
+   (`mistral-ocr-latest`).
+3. Stores the combined page markdown by document URL for reuse by other
+   positions in the same circular.
+4. Sends the markdown to Mistral Small (`mistral-small-latest`) with JSON
    response mode.
-4. Saves normalized requirements into the existing `jobs` table.
+5. Saves normalized requirements into the existing `jobs` table.
 
 Extraction is post-specific. Teletalk circular PDFs can contain multiple posts,
 so the Mistral Small prompt includes the Teletalk job title, organization,
@@ -102,7 +105,15 @@ Firecrawl is no longer required.
 | ------------------------- | ----------------------------------------------------------------- |
 | `external_job_id`         | `teletalk:{detail.id}`                                            |
 | `title`                   | Teletalk detail `job_title`                                       |
+| `title_bn`                | Teletalk detail `job_title_bn`                                    |
 | `organization`            | Teletalk organization name                                        |
+| `organization_id`         | Teletalk `organization_id`                                        |
+| `organization_name_bn`    | Teletalk organization `name_bn`                                   |
+| `application_url`         | Validated official Teletalk application site                      |
+| `source_published_date`   | Advertisement or list publication date                            |
+| `is_active`               | Current source presence and deadline lifecycle                    |
+| `last_checked_at`         | Last successful source check                                      |
+| `data_quality`            | Extraction confidence, status, method, and missing fields         |
 | `description`             | Advertisement number, vacancy, quota, fee, and parse notes        |
 | `deadline`                | Teletalk detail `deadline_date`                                   |
 | `salary`                  | Mistral `salary_scale` when available                             |
@@ -134,8 +145,10 @@ The UI labels unknown fields as `Not parsed yet - verify official circular`.
 
 - Quick crawl processes up to 30 jobs for testing; full sync paginates all
   active Teletalk listings (up to 100 pages).
-- Every crawl enriches at most 20 PDFs via Mistral OCR
-  (`MAX_PDF_ENRICHMENTS_PER_RUN`), regardless of how many jobs are upserted.
+- Every crawl has separate caps for OCR document reads and post-specific LLM
+  extraction attempts (`MAX_PDF_ENRICHMENTS_PER_RUN`).
+- OCR text is cached in `source_documents` and reused within a run and across
+  runs.
 - Full sync always upserts API rows even when the OCR cap is reached; remaining
   jobs are saved with `requirements_status = unknown` or `partial`.
 - Existing rows are not re-parsed when the same `circular_pdf_url` already has

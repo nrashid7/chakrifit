@@ -2,8 +2,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
-function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function DefaultErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+  console.error(error instanceof Error ? error : new Error(String(error)));
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">

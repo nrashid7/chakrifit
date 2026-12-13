@@ -1,7 +1,15 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  TELETALK_API_BASE,
+  fetchTeletalkJobDetail,
+  fetchTeletalkJobList,
+  resolveTeletalkDocumentUrl,
+  safeHttpUrl,
+  teletalkApplicationFallback,
+  type TeletalkDetail,
+  type TeletalkListJob,
+} from "./source-adapters/teletalk";
 
-const API_BASE = "https://alljobs.teletalk.com.bd/api/v1";
-const MEDIA_BASE = "https://alljobs.teletalk.com.bd/media";
 const SITE_BASE = "https://alljobs.teletalk.com.bd";
 const MAX_PDF_ENRICHMENTS_PER_RUN = 20;
 const QUICK_DEFAULT_LIMIT = 8;
@@ -82,9 +90,12 @@ type MistralRequestContext = {
 };
 
 export async function listJobsFromDb() {
+  const today = new Date().toISOString().slice(0, 10);
   const { data, error } = await supabaseAdmin
     .from("jobs")
     .select("*")
+    .eq("is_active", true)
+    .or(`deadline.gte.${today},deadline.is.null`)
     .order("deadline", { ascending: true, nullsFirst: false })
     .limit(500);
   if (error) throw new Error(error.message);
@@ -101,85 +112,11 @@ export async function getJobFromDb(id: string) {
   return { job };
 }
 
-// ---------- Teletalk API client ----------
-
-type TeletalkOrg = {
-  id: number;
-  name: string;
-  name_bn?: string;
-  short_name?: string;
-  website?: string;
-};
-
-type TeletalkListJob = {
-  id: number;
-  job_title: string;
-  job_title_bn?: string;
-  job_id: string;
-  application_site?: string;
-  vacancy?: string;
-  published_date?: string;
-  deadline_date?: string;
-  organization_id: number;
-  created_at?: string;
-  job_utilities_govtorganization?: TeletalkOrg;
-};
-
-type TeletalkDetail = TeletalkListJob & {
-  min_age?: number;
-  max_age?: number;
-  advertisement_file?: string | null;
-  advertisement_no?: string | null;
-  advertisement_published_date?: string | null;
-  job_source?: string | null;
-};
-
-export async function fetchTeletalkJobList(
-  page: number,
-  limit: number,
-): Promise<{ govtJobs: TeletalkListJob[]; count: number }> {
-  const url = `${API_BASE}/govt-jobs/list?page=${page}&limit=${limit}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) throw new Error(`Teletalk list ${res.status}`);
-  const json = (await res.json()) as { govtJobs?: TeletalkListJob[]; count?: number };
-  return { govtJobs: json.govtJobs ?? [], count: json.count ?? 0 };
-}
-
-export async function fetchTeletalkJobDetail(id: string | number): Promise<TeletalkDetail | null> {
-  const url = `${API_BASE}/govt-jobs/public-details?id=${id}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) return null;
-  const json = (await res.json()) as { details?: TeletalkDetail };
-  return json.details ?? null;
-}
-
-export function resolveTeletalkMediaUrl(value?: string | null): string | null {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-
-  const encodedPath = trimmed
-    .replace(/^\/+/, "")
-    .split("/")
-    .map((part) => {
-      try {
-        return encodeURIComponent(decodeURIComponent(part));
-      } catch {
-        return encodeURIComponent(part);
-      }
-    })
-    .join("/");
-
-  if (trimmed.startsWith("/media/")) {
-    return `${SITE_BASE}/${encodedPath}`;
-  }
-  return `${MEDIA_BASE}/${encodedPath}`;
-}
+export { fetchTeletalkJobDetail, fetchTeletalkJobList };
 
 function buildCircularUrl(detail: TeletalkDetail): string {
   return (
-    resolveTeletalkMediaUrl(detail.advertisement_file) ??
-    `${SITE_BASE}/jobs/government/${detail.organization_id}?jobId=${detail.job_id}`
+    resolveTeletalkDocumentUrl(detail.advertisement_file) ?? teletalkApplicationFallback(detail)
   );
 }
 
@@ -266,54 +203,70 @@ async function postMistral(
   apiKey: string,
   context: MistralRequestContext = {},
 ) {
-  const res = await fetch(`https://api.mistral.ai/v1/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const responseText = await res.text();
-    console.error("[mistral] request failed", {
-      path,
-      status: res.status,
-      responseText,
-      pdfUrl: context.pdfUrl ?? null,
-      jobId: context.jobId ?? null,
-      jobTitle: context.jobTitle ?? null,
-    });
-    throw new Error(`Mistral ${path} ${res.status}: ${responseText}`);
+  let lastError: Error | null = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const res = await fetch(`https://api.mistral.ai/v1/${path}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (res.ok) return res.json();
+      const responseText = await res.text();
+      lastError = new Error(`Mistral ${path} ${res.status}: ${responseText.slice(0, 500)}`);
+      if (res.status !== 429 && res.status < 500) break;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+    }
+    if (attempt < 3) await delay(750 * 2 ** (attempt - 1));
   }
-  return res.json();
+
+  console.error("[mistral] request failed", {
+    path,
+    pdfUrl: context.pdfUrl ?? null,
+    jobId: context.jobId ?? null,
+    jobTitle: context.jobTitle ?? null,
+    error: lastError?.message ?? "Unknown Mistral error",
+  });
+  throw lastError ?? new Error("Mistral request failed");
 }
 
-export async function parsePdfWithMistral(
+export async function ocrPdfWithMistral(
   pdfUrl: string,
-  context: Omit<MistralRequestContext, "pdfUrl"> = {},
-): Promise<ParsedPdfRequirements | null> {
+  context: MistralRequestContext = {},
+): Promise<string> {
   const apiKey = process.env.MISTRAL_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey) throw new Error("MISTRAL_API_KEY is not configured");
 
   const requestBody: MistralDocumentUrlRequest = {
     model: "mistral-ocr-latest",
     document: { type: "document_url", document_url: pdfUrl },
   };
-
-  const requestContext = { ...context, pdfUrl };
-  const ocrData = (await postMistral("ocr", requestBody, apiKey, requestContext)) as {
+  const docData = (await postMistral("ocr", requestBody, apiKey, { ...context, pdfUrl })) as {
     pages?: Array<{ markdown?: string }>;
   };
-
   const fullText =
-    ocrData.pages
-      ?.map((p) => p.markdown)
+    docData.pages
+      ?.map((page) => page.markdown)
       .filter(Boolean)
       .join("\n\n") ?? "";
   if (fullText.length < 300) {
     throw new Error("Mistral OCR returned too little text from the circular PDF");
   }
+  return fullText;
+}
+
+export async function extractRequirementsFromText(
+  fullText: string,
+  context: Omit<MistralRequestContext, "pdfUrl"> = {},
+  pdfUrl?: string | null,
+): Promise<ParsedPdfRequirements | null> {
+  const apiKey = process.env.MISTRAL_API_KEY;
+  if (!apiKey) return null;
 
   const prompt = `You are extracting requirements for ONE specific post only.
 
@@ -369,7 +322,7 @@ Rules:
 - Do not include explanation outside the JSON object.
 
 Circular text:
-${fullText.slice(0, 12000)}`;
+${fullText.slice(0, 16_000)}`;
 
   const chatData = (await postMistral(
     "chat/completions",
@@ -379,13 +332,21 @@ ${fullText.slice(0, 12000)}`;
       messages: [{ role: "user", content: prompt }],
     },
     apiKey,
-    requestContext,
+    { ...context, pdfUrl },
   )) as { choices?: Array<{ message?: { content?: string } }> };
 
   const content = chatData.choices?.[0]?.message?.content ?? "";
   const parsed = extractJsonObject(content);
   if (!parsed) return null;
   return normalizeParsedPdf(parsed, fullText);
+}
+
+export async function parsePdfWithMistral(
+  pdfUrl: string,
+  context: Omit<MistralRequestContext, "pdfUrl"> = {},
+): Promise<ParsedPdfRequirements | null> {
+  const fullText = await ocrPdfWithMistral(pdfUrl, context);
+  return extractRequirementsFromText(fullText, context, pdfUrl);
 }
 
 export function requirementsStatus(parsed: ParsedPdfRequirements | null): RequirementsStatus {
@@ -435,6 +396,48 @@ function shouldSkipOcr(existing: ExistingJob | undefined, pdfUrl: string | null)
   );
 }
 
+async function getCachedDocumentText(documentUrl: string): Promise<string | null> {
+  const { data, error } = await supabaseAdmin
+    .from("source_documents")
+    .select("extracted_text")
+    .eq("source", "teletalk")
+    .eq("document_url", documentUrl)
+    .eq("extraction_status", "extracted")
+    .maybeSingle();
+  if (error) {
+    console.warn("[crawl] source document cache unavailable", error.message);
+    return null;
+  }
+  return stringOrNull(data?.extracted_text);
+}
+
+async function cacheDocumentText({
+  documentUrl,
+  extractedText,
+  sourceUrl,
+}: {
+  documentUrl: string;
+  extractedText: string;
+  sourceUrl?: string | null;
+}) {
+  const { error } = await supabaseAdmin.from("source_documents").upsert(
+    {
+      source: "teletalk",
+      source_url: sourceUrl ?? null,
+      document_url: documentUrl,
+      extracted_text: extractedText,
+      extraction_method: "mistral_ocr",
+      extraction_status: "extracted",
+      last_error: null,
+      metadata: JSON.parse(JSON.stringify({ characters: extractedText.length })),
+    },
+    { onConflict: "source,document_url" },
+  );
+  if (error) {
+    console.warn("[crawl] failed to cache OCR text", error.message);
+  }
+}
+
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -482,6 +485,8 @@ function buildCrawlProgressMessage({
   processed,
   total,
   ocrAttempts,
+  llmExtractionAttempts,
+  cachedDocuments,
   enriched,
   skippedEnrichment,
 }: {
@@ -489,6 +494,8 @@ function buildCrawlProgressMessage({
   processed: number;
   total: number;
   ocrAttempts: number;
+  llmExtractionAttempts: number;
+  cachedDocuments: number;
   enriched: number;
   skippedEnrichment: number;
 }) {
@@ -496,6 +503,8 @@ function buildCrawlProgressMessage({
     `Discovered ${discovered} jobs`,
     `API processed ${processed} / ${total}`,
     `OCR attempts ${ocrAttempts}`,
+    `LLM extractions ${llmExtractionAttempts}`,
+    `Cached documents ${cachedDocuments}`,
     `Enriched ${enriched}`,
     `Skipped enrichment ${skippedEnrichment}`,
   ].join(" · ");
@@ -540,7 +549,7 @@ async function discoverTeletalkJobs({
     }
   } catch (error) {
     discoveryError = {
-      url: `${API_BASE}/govt-jobs/list`,
+      url: `${TELETALK_API_BASE}/govt-jobs/list`,
       error: error instanceof Error ? error.message : String(error),
     };
   }
@@ -582,8 +591,12 @@ export async function crawlGovernmentJobs(
   const maxOcr = MAX_PDF_ENRICHMENTS_PER_RUN;
   const hasMistralKey = !!process.env.MISTRAL_API_KEY;
   let ocrAttempts = 0;
+  let llmExtractionAttempts = 0;
+  let cachedDocuments = 0;
   let enriched = 0;
   let skippedEnrichment = 0;
+  let deactivated = 0;
+  const documentTextCache = new Map<string, string>();
 
   // 1. Create the run row immediately so the dashboard can subscribe to it.
   const { data: runInsert, error: insertError } = await supabaseAdmin
@@ -662,6 +675,8 @@ export async function crawlGovernmentJobs(
       processed: 0,
       total: candidates.length,
       ocrAttempts,
+      llmExtractionAttempts,
+      cachedDocuments,
       enriched,
       skippedEnrichment,
     }),
@@ -674,7 +689,7 @@ export async function crawlGovernmentJobs(
       cancelled = true;
       break;
     }
-    const fallbackUrl = `${SITE_BASE}/jobs/government/${job.organization_id}?jobId=${job.job_id}`;
+    const fallbackUrl = teletalkApplicationFallback(job);
     let circularUrl = fallbackUrl;
     try {
       const detail = await fetchTeletalkJobDetail(job.id);
@@ -689,6 +704,8 @@ export async function crawlGovernmentJobs(
             processed: results.length,
             total: candidates.length,
             ocrAttempts,
+            llmExtractionAttempts,
+            cachedDocuments,
             enriched,
             skippedEnrichment,
           }),
@@ -696,37 +713,75 @@ export async function crawlGovernmentJobs(
         continue;
       }
 
-      const pdfUrl = resolveTeletalkMediaUrl(detail.advertisement_file);
+      const pdfUrl = resolveTeletalkDocumentUrl(detail.advertisement_file);
       circularUrl = buildCircularUrl(detail);
       const externalId = `teletalk:${detail.id}`;
       const existingJob = existingByExternalId.get(externalId);
+      const existingParsedJson = asRecord(existingJob?.parsed_json);
+      const existingLlm = asRecord(existingParsedJson.llm);
+      const sameDocument = !!pdfUrl && existingParsedJson.circular_pdf_url === pdfUrl;
+      const skipExistingOcr = shouldSkipOcr(existingJob, pdfUrl);
       let parsed: ParsedPdfRequirements | null = null;
       let enrichmentError: string | null = null;
       let status: RequirementsStatus = "unknown";
 
-      if (shouldSkipOcr(existingJob, pdfUrl)) {
+      if (skipExistingOcr) {
         skippedEnrichment += 1;
         status = "parsed";
       } else if (pdfUrl && !hasMistralKey) {
         skippedEnrichment += 1;
         enrichmentError = "MISTRAL_API_KEY is not configured";
         errorList.push({ url: pdfUrl, error: enrichmentError });
-      } else if (pdfUrl && ocrAttempts < maxOcr) {
+      } else if (pdfUrl) {
         try {
-          await delay(1000);
-          ocrAttempts += 1;
-          parsed = await parsePdfWithMistral(pdfUrl, {
-            jobId: detail.id,
-            jobTitle: detail.job_title,
-            organization: detail.job_utilities_govtorganization?.name ?? null,
-            advertisementNo: detail.advertisement_no ?? null,
-            vacancy: detail.vacancy ?? null,
-            deadline: detail.deadline_date ?? null,
-          });
-          status = requirementsStatus(parsed);
-          if (parsed && status !== "unknown") enriched += 1;
-          if (!parsed || status === "unknown") {
-            enrichmentError = "Mistral OCR did not extract usable requirements";
+          let documentText = documentTextCache.get(pdfUrl) ?? (await getCachedDocumentText(pdfUrl));
+          if (documentText) {
+            documentTextCache.set(pdfUrl, documentText);
+            cachedDocuments += 1;
+          }
+
+          if (!documentText && ocrAttempts < maxOcr) {
+            await delay(1000);
+            ocrAttempts += 1;
+            documentText = await ocrPdfWithMistral(pdfUrl, {
+              jobId: detail.id,
+              jobTitle: detail.job_title,
+            });
+            documentTextCache.set(pdfUrl, documentText);
+            await cacheDocumentText({
+              documentUrl: pdfUrl,
+              extractedText: documentText,
+              sourceUrl: detail.job_source ?? detail.application_site ?? null,
+            });
+          }
+
+          if (!documentText) {
+            skippedEnrichment += 1;
+            enrichmentError = "OCR budget reached before this circular document was read";
+            errorList.push({ url: pdfUrl, error: enrichmentError });
+          } else if (llmExtractionAttempts < maxOcr) {
+            llmExtractionAttempts += 1;
+            parsed = await extractRequirementsFromText(
+              documentText,
+              {
+                jobId: detail.id,
+                jobTitle: detail.job_title,
+                organization: detail.job_utilities_govtorganization?.name ?? null,
+                advertisementNo: detail.advertisement_no ?? null,
+                vacancy: detail.vacancy ?? null,
+                deadline: detail.deadline_date ?? null,
+              },
+              pdfUrl,
+            );
+            status = requirementsStatus(parsed);
+            if (parsed && status !== "unknown") enriched += 1;
+            if (!parsed || status === "unknown") {
+              enrichmentError = "The extraction model did not return usable requirements";
+              errorList.push({ url: pdfUrl, error: enrichmentError });
+            }
+          } else {
+            skippedEnrichment += 1;
+            enrichmentError = "Skipped extraction because the per-run model budget was reached";
             errorList.push({ url: pdfUrl, error: enrichmentError });
           }
         } catch (error) {
@@ -734,34 +789,50 @@ export async function crawlGovernmentJobs(
           errorList.push({ url: pdfUrl, error: enrichmentError });
         }
       } else {
-        skippedEnrichment += pdfUrl ? 1 : 0;
-        enrichmentError = pdfUrl
-          ? "Skipped Mistral OCR because the per-run enrichment limit was reached"
-          : "No official circular PDF found in Teletalk details";
+        enrichmentError = "No official circular PDF found in Teletalk details";
         errorList.push({ url: pdfUrl ?? fallbackUrl, error: enrichmentError });
+      }
+      if (!parsed && sameDocument) {
+        const previousStatus = stringOrNull(existingParsedJson.requirements_status);
+        if (
+          previousStatus === "parsed" ||
+          previousStatus === "partial" ||
+          previousStatus === "unknown"
+        ) {
+          status = previousStatus;
+        }
       }
 
       const orgName = detail.job_utilities_govtorganization?.name ?? null;
+      const orgNameBn = detail.job_utilities_govtorganization?.name_bn ?? null;
       const previousEducation = asRecord(existingJob?.education_requirements);
       const previousExperience = asRecord(existingJob?.experience_requirements);
       const previousAge = asRecord(existingJob?.age_limit);
-      const educationReq = shouldSkipOcr(existingJob, pdfUrl)
+      const educationReq = skipExistingOcr
         ? {
             required_degrees: stringArray(previousEducation.required_degrees),
             required_subjects: stringArray(previousEducation.required_subjects),
           }
         : {
-            required_degrees: parsed?.required_degrees ?? [],
-            required_subjects: parsed?.required_subjects ?? [],
+            required_degrees:
+              parsed?.required_degrees ??
+              (sameDocument ? stringArray(previousEducation.required_degrees) : []),
+            required_subjects:
+              parsed?.required_subjects ??
+              (sameDocument ? stringArray(previousEducation.required_subjects) : []),
           };
-      const experienceReq = shouldSkipOcr(existingJob, pdfUrl)
+      const experienceReq = skipExistingOcr
         ? {
             min_experience_years: numberOrNull(previousExperience.min_experience_years),
             preferred_skills: stringArray(previousExperience.preferred_skills),
           }
         : {
-            min_experience_years: parsed?.min_experience_years ?? null,
-            preferred_skills: parsed?.preferred_skills ?? [],
+            min_experience_years:
+              parsed?.min_experience_years ??
+              (sameDocument ? numberOrNull(previousExperience.min_experience_years) : null),
+            preferred_skills:
+              parsed?.preferred_skills ??
+              (sameDocument ? stringArray(previousExperience.preferred_skills) : []),
           };
       const ageLimit = {
         min_age:
@@ -780,22 +851,55 @@ export async function crawlGovernmentJobs(
           detail: withResolvedAdvertisementFile(detail, pdfUrl),
           advertisement_file: pdfUrl ?? detail.advertisement_file ?? null,
         },
-        llm: parsed ?? asRecord(existingJob?.parsed_json).llm ?? null,
+        llm: parsed ?? (sameDocument ? existingLlm : null),
         circular_pdf_url: pdfUrl,
         ocr_text_excerpt:
-          parsed?.ocr_text_excerpt ?? asRecord(existingJob?.parsed_json).ocr_text_excerpt ?? null,
+          parsed?.ocr_text_excerpt ??
+          (sameDocument ? existingParsedJson.ocr_text_excerpt : null) ??
+          null,
         requirements_status: status,
         enrichment_method:
           status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
         enrichment_error: enrichmentError,
         strategy_used: "teletalk_api_mistral_ocr",
       };
+      const applicationUrl =
+        safeHttpUrl(detail.application_site) ?? safeHttpUrl(detail.job_source) ?? fallbackUrl;
+      const dataQuality = {
+        requirements_status: status,
+        extraction_method:
+          status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
+        post_match_confidence: parsed?.post_match_confidence ?? null,
+        confidence_score: parsed?.confidence_score ?? null,
+        missing_fields: parsed
+          ? [
+              parsed.required_degrees.length ? null : "required_degrees",
+              parsed.required_subjects.length ? null : "required_subjects",
+              parsed.min_age == null && parsed.max_age == null ? "age" : null,
+              parsed.age_cutoff_date ? null : "age_cutoff_date",
+            ].filter(Boolean)
+          : ["requirements"],
+        last_successful_extraction_at: status === "unknown" ? null : new Date().toISOString(),
+      };
 
       const { error } = await supabaseAdmin.from("jobs").upsert(
         {
           external_job_id: externalId,
           title: detail.job_title,
+          title_bn: detail.job_title_bn ?? null,
           organization: orgName,
+          organization_id: String(detail.organization_id),
+          organization_name_bn: orgNameBn,
+          source: "teletalk",
+          source_published_date: toIsoDate(
+            detail.advertisement_published_date ?? detail.published_date,
+          ),
+          source_status: detail.status == null ? null : String(detail.status),
+          source_document_url: pdfUrl,
+          application_url: applicationUrl,
+          last_checked_at: new Date().toISOString(),
+          is_active: true,
+          data_quality: dataQuality,
           description: buildJobDescription({
             advertisementNo: detail.advertisement_no,
             parsed,
@@ -807,7 +911,7 @@ export async function crawlGovernmentJobs(
           education_requirements: educationReq,
           experience_requirements: experienceReq,
           circular_url: circularUrl,
-          source_url: detail.application_site || detail.job_source || circularUrl,
+          source_url: applicationUrl,
           parsed_json: JSON.parse(JSON.stringify(parsedJson)),
         },
         { onConflict: "external_job_id" },
@@ -832,10 +936,44 @@ export async function crawlGovernmentJobs(
         processed: results.length,
         total: candidates.length,
         ocrAttempts,
+        llmExtractionAttempts,
+        cachedDocuments,
         enriched,
         skippedEnrichment,
       }),
     });
+  }
+
+  if (mode === "full" && !cancelled && !discoveryError && listed.length >= totalCount) {
+    const discoveredIds = new Set(listed.map((job) => `teletalk:${job.id}`));
+    const { data: activeTeletalkJobs, error: activeJobsError } = await supabaseAdmin
+      .from("jobs")
+      .select("id, external_job_id")
+      .eq("is_active", true)
+      .like("external_job_id", "teletalk:%");
+    if (activeJobsError) {
+      errorList.push({ url: "stale-job-check", error: activeJobsError.message });
+    } else {
+      const staleIds = (
+        (activeTeletalkJobs ?? []) as Array<{
+          id: string;
+          external_job_id: string | null;
+        }>
+      )
+        .filter((job) => job.external_job_id && !discoveredIds.has(job.external_job_id))
+        .map((job) => job.id);
+      if (staleIds.length) {
+        const { error: deactivateError } = await supabaseAdmin
+          .from("jobs")
+          .update({ is_active: false, last_checked_at: new Date().toISOString() })
+          .in("id", staleIds);
+        if (deactivateError) {
+          errorList.push({ url: "stale-job-check", error: deactivateError.message });
+        } else {
+          deactivated = staleIds.length;
+        }
+      }
+    }
   }
 
   const succeeded = results.filter((r) => r.ok).length;
@@ -845,12 +983,18 @@ export async function crawlGovernmentJobs(
     ...results.filter((r) => !r.ok).map((r) => ({ url: r.url, error: r.error ?? "Unknown" })),
   ];
 
-  const finalStatus = cancelled ? "cancelled" : "completed";
+  const finalStatus = cancelled
+    ? "cancelled"
+    : succeeded === 0 && (failed > 0 || !!discoveryError)
+      ? "failed"
+      : "completed";
   const finalProgress = buildCrawlProgressMessage({
     discovered: listed.length,
     processed: results.length,
     total: candidates.length,
     ocrAttempts,
+    llmExtractionAttempts,
+    cachedDocuments,
     enriched,
     skippedEnrichment,
   });
@@ -869,7 +1013,10 @@ export async function crawlGovernmentJobs(
           mode,
           enriched,
           ocr_attempts: ocrAttempts,
+          llm_extraction_attempts: llmExtractionAttempts,
+          cached_documents: cachedDocuments,
           skipped_enrichment: skippedEnrichment,
+          deactivated,
           strategy_used: "teletalk_api_mistral_ocr",
         }),
       },
@@ -887,7 +1034,10 @@ export async function crawlGovernmentJobs(
     failed,
     enriched,
     ocr_attempts: ocrAttempts,
+    llm_extraction_attempts: llmExtractionAttempts,
+    cached_documents: cachedDocuments,
     skipped_enrichment: skippedEnrichment,
+    deactivated,
     strategy_used: "teletalk_api_mistral_ocr",
     results,
   };
