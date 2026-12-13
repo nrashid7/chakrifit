@@ -80,7 +80,16 @@ function AuthedLayout() {
                 <span className="hidden sm:inline">Applications</span>
               </Button>
             </Link>
-            {admin.data?.isAdmin && <Link to="/admin-applications"><Button variant={pathname === "/admin-applications" ? "secondary" : "ghost"} size="sm">Application ops</Button></Link>}
+            {admin.data?.isAdmin && (
+              <Link to="/admin-applications">
+                <Button
+                  variant={pathname === "/admin-applications" ? "secondary" : "ghost"}
+                  size="sm"
+                >
+                  Application ops
+                </Button>
+              </Link>
+            )}
             <Link to="/settings">
               <Button
                 variant={pathname === "/settings" ? "secondary" : "ghost"}

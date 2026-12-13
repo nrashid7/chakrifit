@@ -78,7 +78,7 @@ export const reparsePdf = createServerFn({ method: "POST" })
         .eq("id", row.id);
       throw parseError;
     }
-    const status = requirementsStatus(parsed);
+    const status = requirementsStatus(parsed, apiDetail);
     const existingAge = asRecord(row.age_limit);
     const ageLimit = {
       min_age:

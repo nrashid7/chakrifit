@@ -37,7 +37,8 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "req.verify": "বিজ্ঞপ্তি যাচাই করুন",
   "req.note.parsed": "অফিসিয়াল বিজ্ঞপ্তি থেকে শর্তাবলী পাওয়া গেছে।",
   "req.note.partial": "কিছু শর্ত পাওয়া গেছে। আবেদনের আগে অফিসিয়াল বিজ্ঞপ্তি যাচাই করুন।",
-  "req.note.unknown": "এই বিজ্ঞপ্তিটি এখনো পড়া হয়নি। ChakriFit-কে তথ্য বের করতে বলুন, তারপর অফিসিয়াল বিজ্ঞপ্তির সঙ্গে মিলিয়ে নিন।",
+  "req.note.unknown":
+    "এই বিজ্ঞপ্তিটি এখনো পড়া হয়নি। ChakriFit-কে তথ্য বের করতে বলুন, তারপর অফিসিয়াল বিজ্ঞপ্তির সঙ্গে মিলিয়ে নিন।",
   "req.unknownLabel": "এখনো পড়া হয়নি — অফিসিয়াল বিজ্ঞপ্তি পড়ুন",
 
   "job.ageRequirement": "বয়সের শর্ত",
@@ -53,6 +54,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "job.saveJob": "চাকরি সংরক্ষণ করুন",
   "job.reparsePdf": "বিজ্ঞপ্তির তথ্য পড়ুন",
   "job.reparseSuccess": "আবার পড়া সম্পন্ন",
+  "job.reparsePartial": "কিছু তথ্য পাওয়া গেছে; সম্পূর্ণ যোগ্যতার জন্য সরকারি বিজ্ঞপ্তি যাচাই করুন।",
   "job.yearsMin": "{min} থেকে {max} বছর",
   "job.yearsMinimum": "ন্যূনতম {years} বছর",
   "job.anyAge": "যেকোনো",
@@ -208,8 +210,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "onboard.findMyJobs": "আমার চাকরি খুঁজুন",
   "onboard.parsedSuccess": "সিভি পড়া হয়েছে। নিচে যাচাই করুন।",
   "onboard.jobsFound": "আপনার প্রোফাইলের বিপরীতে {count}টি চাকরি স্কোর করা হয়েছে",
-  "onboard.educationError":
-    "অন্তত একটি শিক্ষা এন্ট্রিতে ডিগ্রি বা বিষয় দিন। শুধু প্রতিষ্ঠান/বছর যথেষ্ট নয়।",
+  "onboard.educationError": "অন্তত একটি শিক্ষা এন্ট্রিতে ডিগ্রি বা বিষয় দিন। শুধু প্রতিষ্ঠান/বছর যথেষ্ট নয়।",
   "onboard.loadingProfile": "প্রোফাইল লোড হচ্ছে...",
   "onboard.step.upload": "আপলোড",
   "onboard.step.parse": "পার্স",
@@ -254,14 +255,12 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "landing.ctaBody": "একবার সিভি দিন — ChakriFit বিজ্ঞপ্তি মিল অনুযায়ী সাজাবে।",
   "landing.ctaButton": "বিনামূল্যে শুরু",
   "landing.footerTagline": "বাংলাদেশ সরকারি চাকরির স্বাধীন যোগ্যতা গাইড",
-  "landing.footerDisclaimer":
-    "Teletalk, বাংলাদেশ সরকার বা কোনো নিয়োগকারী সংস্থার সাথে সম্পর্কিত নয়।",
+  "landing.footerDisclaimer": "Teletalk, বাংলাদেশ সরকার বা কোনো নিয়োগকারী সংস্থার সাথে সম্পর্কিত নয়।",
   "landing.privacy": "গোপনীয়তা",
   "landing.terms": "শর্তাবলী",
 
   "faq.q1": "ChakriFit কি সরকার বা Teletalk-এর সাথে সম্পর্কিত?",
-  "faq.a1":
-    "না। ChakriFit স্বাধীন। আমরা প্রকাশ্য বিজ্ঞপ্তি পড়ি; আবেদন জমা বা নিয়োগে প্রভাব ফেলি না।",
+  "faq.a1": "না। ChakriFit স্বাধীন। আমরা প্রকাশ্য বিজ্ঞপ্তি পড়ি; আবেদন জমা বা নিয়োগে প্রভাব ফেলি না।",
   "faq.q2": "খরচ কত?",
   "faq.a2": "MVP-তে ChakriFit বিনামূল্যে। পরে পেইড ফিচার এলেও মূল মিলিং বিনামূল্যে থাকবে।",
   "faq.q3": "যোগ্যতা স্কোর কতটা নির্ভুল?",
@@ -273,8 +272,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "faq.q5": "বাংলা সিভি সমর্থিত?",
   "faq.a5": "হ্যাঁ। ইংরেজি, বাংলা ও মিশ্র সিভি পার্স করা যায়।",
   "faq.q6": "চাকরির তালিকা কত ঘন ঘন আপডেট?",
-  "faq.a6":
-    "Teletalk বিজ্ঞপ্তি দৈনিক রিফ্রেশের জন্য ডিজাইন করা। অ্যাডমিন ম্যানুয়াল রিফ্রেশও করতে পারেন।",
+  "faq.a6": "Teletalk বিজ্ঞপ্তি দৈনিক রিফ্রেশের জন্য ডিজাইন করা। অ্যাডমিন ম্যানুয়াল রিফ্রেশও করতে পারেন।",
 
   "lang.switchToBn": "বাংলা",
   "lang.switchToEn": "English",

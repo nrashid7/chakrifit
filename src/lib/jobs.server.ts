@@ -388,15 +388,25 @@ ${fullText.slice(0, 50000)}`;
   return normalizeParsedPdf(parsed, fullText);
 }
 
-export function requirementsStatus(parsed: ParsedPdfRequirements | null): RequirementsStatus {
-  if (!parsed) return "unknown";
+export function requirementsStatus(
+  parsed: ParsedPdfRequirements | null,
+  officialDetails?: Record<string, unknown> | null,
+): RequirementsStatus {
+  const details = officialDetails ?? {};
+  if (!parsed) {
+    return details.min_age != null ||
+      details.max_age != null ||
+      details.vacancy != null ||
+      details.deadline_date != null ||
+      details.published_date != null
+      ? "partial"
+      : "unknown";
+  }
   const hasKeyRequirements =
     parsed.required_degrees.length > 0 ||
     parsed.required_subjects.length > 0 ||
     parsed.min_experience_years != null ||
-    parsed.preferred_skills.length > 0 ||
-    parsed.min_age != null ||
-    parsed.max_age != null;
+    parsed.preferred_skills.length > 0;
   const hasSupportingData =
     parsed.salary_scale != null ||
     parsed.grade != null ||
@@ -409,7 +419,12 @@ export function requirementsStatus(parsed: ParsedPdfRequirements | null): Requir
     parsed.application_deadline != null ||
     parsed.selection_process != null ||
     parsed.documents_required.length > 0 ||
-    parsed.special_conditions.length > 0;
+    parsed.special_conditions.length > 0 ||
+    details.min_age != null ||
+    details.max_age != null ||
+    details.vacancy != null ||
+    details.deadline_date != null ||
+    details.published_date != null;
   const heuristic = hasKeyRequirements ? "parsed" : hasSupportingData ? "partial" : "unknown";
   // Derive status from extracted evidence. A model can emit "parsed" even
   // when it only found a vacancy or a fee, which previously hid empty fields.
@@ -737,7 +752,7 @@ export async function crawlGovernmentJobs(
             vacancy: detail.vacancy ?? null,
             deadline: detail.deadline_date ?? null,
           });
-          status = requirementsStatus(parsed);
+          status = requirementsStatus(parsed, detail);
           if (parsed && status !== "unknown") enriched += 1;
           if (!parsed || status === "unknown") {
             enrichmentError = "Mistral OCR did not extract usable requirements";
@@ -799,8 +814,11 @@ export async function crawlGovernmentJobs(
         ocr_text_excerpt:
           parsed?.ocr_text_excerpt ?? asRecord(existingJob?.parsed_json).ocr_text_excerpt ?? null,
         requirements_status: status,
-        enrichment_method:
-          status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
+        enrichment_method: attemptedOcr
+          ? enrichmentError
+            ? "failed"
+            : "mistral_ocr"
+          : "teletalk_api",
         enrichment_error: enrichmentError,
         last_parse_attempt_at: attemptedOcr
           ? new Date().toISOString()

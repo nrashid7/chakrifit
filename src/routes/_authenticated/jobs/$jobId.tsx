@@ -75,7 +75,11 @@ function JobDetail() {
   const apply = useMutation({
     mutationFn: () => applyFn({ data: { jobId } }),
     onSuccess: ({ alreadyExists }) => {
-      toast.success(alreadyExists ? "This job is already in your applications." : "Application request sent to ChakriFit.");
+      toast.success(
+        alreadyExists
+          ? "This job is already in your applications."
+          : "Application request sent to ChakriFit.",
+      );
       qc.invalidateQueries({ queryKey: ["applications"] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -83,8 +87,12 @@ function JobDetail() {
 
   const reparse = useMutation({
     mutationFn: () => reparseFn({ data: { jobId } }),
-    onSuccess: () => {
-      toast.success(t("job.reparseSuccess"));
+    onSuccess: (result) => {
+      if (result.requirements_status === "parsed") {
+        toast.success(t("job.reparseSuccess"));
+      } else {
+        toast.info(t("job.reparsePartial"));
+      }
       qc.invalidateQueries({ queryKey: ["job", jobId] });
       qc.invalidateQueries({ queryKey: ["jobs"] });
       qc.invalidateQueries({ queryKey: ["matches"] });
@@ -109,7 +117,9 @@ function JobDetail() {
       }
     | undefined;
   const isSaved = !!saved.data?.saved?.find((s: { job_id: string }) => s.job_id === jobId);
-  const existingApplication = applications.data?.applications?.find((application: { job_id: string }) => application.job_id === jobId);
+  const existingApplication = applications.data?.applications?.find(
+    (application: { job_id: string }) => application.job_id === jobId,
+  );
 
   const requiredDegrees = j.education_requirements?.required_degrees ?? [];
   const requiredSubjects = j.education_requirements?.required_subjects ?? [];
@@ -211,7 +221,11 @@ function JobDetail() {
               <Button className="w-full sm:w-auto">View application status</Button>
             </Link>
           ) : (
-            <Button onClick={() => apply.mutate()} disabled={apply.isPending || applications.isLoading} className="w-full sm:w-auto">
+            <Button
+              onClick={() => apply.mutate()}
+              disabled={apply.isPending || applications.isLoading}
+              className="w-full sm:w-auto"
+            >
               {apply.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Apply with ChakriFit
             </Button>

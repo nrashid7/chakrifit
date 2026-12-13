@@ -258,17 +258,28 @@ ${fullText.slice(0, 50000)}`;
   return parsed ? normalizeParsedPdf(parsed, fullText) : null;
 }
 
-function requirementsStatus(parsed: any): "parsed" | "partial" | "unknown" {
-  if (!parsed) return "unknown";
+function requirementsStatus(
+  parsed: any,
+  officialDetails: Record<string, unknown> = {},
+): "parsed" | "partial" | "unknown" {
+  const hasOfficialDetails =
+    officialDetails.min_age != null ||
+    officialDetails.max_age != null ||
+    officialDetails.vacancy != null ||
+    officialDetails.deadline_date != null ||
+    officialDetails.published_date != null;
+  if (!parsed) return hasOfficialDetails ? "partial" : "unknown";
   const hasKeyRequirements =
     parsed.required_degrees.length > 0 ||
     parsed.required_subjects.length > 0 ||
     parsed.min_experience_years != null ||
-    parsed.preferred_skills.length > 0 ||
-    parsed.min_age != null ||
-    parsed.max_age != null;
+    parsed.preferred_skills.length > 0;
   if (hasKeyRequirements) return "parsed";
-  return parsed.salary_scale || parsed.quota_info || parsed.vacancy || parsed.application_fee
+  return parsed.salary_scale ||
+    parsed.quota_info ||
+    parsed.vacancy ||
+    parsed.application_fee ||
+    hasOfficialDetails
     ? "partial"
     : "unknown";
 }
@@ -366,7 +377,7 @@ async function runCrawl(limit: number) {
             jobId: detail.id,
             jobTitle: detail.job_title,
           });
-          status = requirementsStatus(parsed);
+          status = requirementsStatus(parsed, detail);
           if (parsed && status !== "unknown") enriched += 1;
         } catch (e) {
           enrichmentError = e instanceof Error ? e.message : String(e);
@@ -450,14 +461,17 @@ async function runCrawl(limit: number) {
               asRecord(existingJob?.parsed_json).ocr_text_excerpt ??
               null,
             requirements_status: status,
-            enrichment_method:
-              status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
+            enrichment_method: attemptedOcr
+              ? enrichmentError
+                ? "failed"
+                : "mistral_ocr"
+              : "teletalk_api",
             enrichment_error: enrichmentError,
             last_parse_attempt_at:
               attemptedOcr ||
               (!skipOcr && !!enrichmentError && !enrichmentError.includes("per-run limit"))
-              ? new Date().toISOString()
-              : (asRecord(existingJob?.parsed_json).last_parse_attempt_at ?? null),
+                ? new Date().toISOString()
+                : (asRecord(existingJob?.parsed_json).last_parse_attempt_at ?? null),
             strategy_used: "teletalk_api_mistral_ocr",
           },
         },

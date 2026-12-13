@@ -21,7 +21,6 @@ CREATE TABLE public.applications (
   fee_amount_paisa INTEGER CHECK (fee_amount_paisa IS NULL OR fee_amount_paisa >= 0),
   external_user_id TEXT,
   credentials_ciphertext TEXT,
-  credentials_ciphertext TEXT,
   applicant_copy_path TEXT,
   operations_note TEXT,
   gateway_correlation_id UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE,
