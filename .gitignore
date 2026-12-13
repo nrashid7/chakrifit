@@ -36,3 +36,5 @@ supabase/.temp/
 # Local env
 .env
 .env.local
+.vercel
+.env*
