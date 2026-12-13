@@ -32,7 +32,16 @@ import { eligibilityLabel, useLanguage, useT } from "@/i18n";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/jobs/")({
-  head: () => ({ meta: [{ title: "Browse jobs | ChakriFit" }] }),
+  head: () => ({
+    meta: [
+      { title: "Browse jobs | ChakriFit" },
+      {
+        name: "description",
+        content:
+          "Browse current Teletalk positions, selected university and bank circulars, and private-sector leads discovered through CircularBD.",
+      },
+    ],
+  }),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData({
       queryKey: ["jobs"],

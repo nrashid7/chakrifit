@@ -27,11 +27,11 @@ import type { TranslationKey } from "@/i18n/dictionaries/en";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ChakriFit | Find Bangladesh government jobs you qualify for" },
+      { title: "ChakriFit | Find Bangladesh jobs you qualify for" },
       {
         name: "description",
         content:
-          "Upload your CV. ChakriFit matches your profile to Bangladesh government jobs and explains your eligibility.",
+          "Upload your CV. ChakriFit matches your profile to selected Bangladesh job circulars and explains your eligibility.",
       },
     ],
   }),

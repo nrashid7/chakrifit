@@ -77,18 +77,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ChakriFit | Bangladesh government jobs and eligibility" },
+      { title: "ChakriFit | Bangladesh jobs and eligibility" },
       {
         name: "description",
         content:
-          "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
+          "Browse selected Bangladesh job circulars and get eligibility guidance based on your education, age, and experience.",
       },
       { name: "author", content: "ChakriFit" },
       { property: "og:title", content: "ChakriFit" },
       {
         property: "og:description",
         content:
-          "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
+          "Browse selected Bangladesh job circulars and get eligibility guidance based on your education, age, and experience.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -96,7 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "twitter:description",
         content:
-          "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
+          "Browse selected Bangladesh job circulars and get eligibility guidance based on your education, age, and experience.",
       },
     ],
     links: [
