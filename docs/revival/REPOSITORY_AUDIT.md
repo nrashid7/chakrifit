@@ -7,7 +7,7 @@ Audit date: 2026-12-12
 - `npm run build`: passed.
 - `npx tsc --noEmit`: passed.
 - `npm run lint`: passed with no errors and 10 existing Fast Refresh warnings.
-- `npm test`: 12 tests passed across eligibility and Teletalk adapter suites.
+- `npm test`: 13 tests passed across eligibility and Teletalk adapter suites.
 - `npm audit`: 0 known dependency vulnerabilities after upgrades.
 - Landing page browser checks: desktop 1440px and mobile 390px rendered without
   console errors or horizontal overflow.
@@ -26,12 +26,14 @@ Audit date: 2026-12-12
 | Per-user AI explanations   | Removed from matching runtime                        | Explanations are deterministic and generated from extracted requirements. Resume parsing can still use AI.                                             |
 | Public job browsing        | Implemented and build-verified                       | `/jobs` and `/jobs/:jobId` are now outside the authenticated route tree. Database-backed runtime verification is pending credentials.                  |
 | Supabase schema            | Improved, migration not applied                      | Additive migration exists at `supabase/migrations/20261212210000_revival_foundation.sql`.                                                              |
-| Hosted database status     | Unverified                                           | The available Supabase connector rejected the configured project reference, so no production schema/data mutation was attempted.                       |
+| Hosted database status     | No ChakriFit project found                          | Both connected Supabase accounts were enumerated; neither contains ChakriFit. No production schema/data mutation was attempted.                        |
 | Scheduled Edge crawler     | Partially updated, not deployed                      | Reliability and OCR caching were added, but deployment and a live scheduled run were not performed.                                                    |
 | Admin operations           | Working by code inspection, unverified in production | Admin email gate and crawl-run polling exist. Hosted authorization was not tested.                                                                     |
 | Tests                      | Improved                                             | No tests existed at baseline; 12 focused unit tests were added.                                                                                        |
 | Security posture           | Improved, not release-cleared                        | Critical dependency findings were removed and crawl-run reads were restricted, but rate limits, hosted RLS verification, and backup drills remain.     |
-| Documentation              | Rebuilt                                              | This audit and the companion revival documents now reflect tested versus unverified states.                                                            |
+| Hosting configuration       | Vercel build verified                                | Local Nitro build targets Vercel Node 22. No ChakriFit Vercel project exists in the connected team yet.                                                 |
+| Lovable runtime             | Removed                                              | Auth, build wrapper, AI gateway, error reporting, package registry lock, and direct dependencies were removed.                                          |
+| Documentation              | Updated                                             | This audit and the companion revival documents reflect tested versus unverified states.                                                               |
 
 ## Issues corrected in this slice
 

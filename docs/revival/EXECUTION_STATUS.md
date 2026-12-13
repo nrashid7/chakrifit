@@ -19,26 +19,30 @@ Status date: 2026-12-12
 - Direct official application-portal links from job details.
 - JobPosting structured data and expired-job presentation.
 - Crawl diagnostics privacy tightening.
-- Dependency upgrades and a focused test suite.
+- Direct Supabase email/password and Google OAuth integration.
+- Direct Mistral API integration for resume parsing and circular OCR.
+- Vercel/Nitro Node 22 deployment configuration with no Lovable runtime packages.
+- Dependency upgrades and focused source-adapter/eligibility tests.
 
 ## Verified
 
-- Production build, type check, and lint complete successfully.
-- 12 tests pass.
+- Vercel-targeted production build passes locally.
+- Type check passes.
+- 13 tests pass.
 - Dependency audit reports zero known vulnerabilities.
 - Teletalk list/detail and official PDF delivery work with live data.
-- Landing page renders at desktop and mobile widths without console errors or
-  horizontal overflow.
+- Public job browsing works in read-only mode without Supabase credentials.
 
 ## Implemented but not independently verified
 
-- Database-backed public job pages, because local Supabase credentials were not
-  available.
+- Database-backed routes and account features, because no ChakriFit Supabase
+  project was found in the two connected accounts.
 - Updated scheduled Edge function, because it was not deployed during this task.
 - Extraction quality and costs, because `MISTRAL_API_KEY` and billing-visible
   credentials were not available.
-- Hosted RLS and admin behavior, because the configured Supabase connector
-  rejected the project reference.
+- Hosted RLS and admin behavior, because no ChakriFit Supabase project is
+  available to inspect.
+- Vercel hosting, because the connected team has no ChakriFit project yet.
 
 ## Not started or incomplete
 
@@ -51,15 +55,18 @@ Status date: 2026-12-12
 
 ## Release decision
 
-**Controlled pilot candidate. Not ready for unqualified public launch.**
+**Not ready for public launch.** The Vercel build works, but only read-only
+public job browsing works without the missing Supabase project and production
+environment variables.
 
-The next safe step is to apply the additive migration and deploy the Edge function
-to a staging project, then run a measured crawl and a human-reviewed evaluation
-set. Production data was not modified during this task.
+After selecting the Supabase organization, create or locate the database, apply
+the additive migration, configure hosting secrets, and deploy the Edge function.
+Then run a measured crawl and a human-reviewed evaluation set. No hosted data
+was modified during this task.
 
 ## Owner decisions required
 
-1. Approve a staging Supabase migration and live crawl budget.
+1. Choose which connected Supabase organization should own the project.
 2. Confirm the production domain and whether `JobPosting` markup is appropriate
    for each displayed listing.
 3. Confirm acceptable use and attribution for the Teletalk API.

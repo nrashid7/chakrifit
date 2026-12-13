@@ -7,10 +7,9 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from "@/i18n";
 
 function NotFoundComponent() {
@@ -42,10 +41,6 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   );
   console.error(normalizedError);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(normalizedError, { boundary: "tanstack_root_error_component" });
-  }, [normalizedError]);
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -102,16 +97,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         name: "twitter:description",
         content:
           "Browse official Bangladesh government jobs and see explainable eligibility guidance based on your education, age, and experience.",
-      },
-      {
-        property: "og:image",
-        content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/54521bdf-a298-4057-8c5b-2108a6a33648/id-preview-4654914f--e7519a9c-dad0-4a69-bdb1-2a34ed785998.lovable.app-1780196952367.png",
-      },
-      {
-        name: "twitter:image",
-        content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/54521bdf-a298-4057-8c5b-2108a6a33648/id-preview-4654914f--e7519a9c-dad0-4a69-bdb1-2a34ed785998.lovable.app-1780196952367.png",
       },
     ],
     links: [

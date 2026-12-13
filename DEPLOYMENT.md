@@ -3,16 +3,20 @@
 This document covers the secrets and checks needed to deploy a fresh ChakriFit
 instance.
 
-## 1. Required Lovable Secrets
+## 1. Vercel Environment Variables
 
-Set these in Lovable Cloud Secrets, or the equivalent server-side secret
-manager for your runtime.
+Set the browser-safe variables for Production, Preview, and Development where
+needed. Keep service role keys and API keys server-only.
 
 | Secret            | Purpose                                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `ADMIN_EMAIL`     | Gates the admin-only Fetch circulars button on the dashboard.                                          |
-| `MISTRAL_API_KEY` | Server-only key used by the in-app crawler to OCR official Teletalk PDFs and extract requirement JSON. |
-| `CRON_SECRET`     | Protects the scheduled Supabase Edge Function.                                                         |
+| `VITE_SUPABASE_URL` / `SUPABASE_URL` | Supabase project URL for browser and server integrations. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key used for trusted database operations. |
+| `ADMIN_EMAIL` | Gates the admin-only Fetch circulars action. |
+| `MISTRAL_API_KEY` | Server-only key for resume parsing and official PDF OCR. |
+| `RESUME_MODEL` | Optional Mistral chat model; defaults to `mistral-small-latest`. |
+| `CRON_SECRET` | Protects the scheduled Supabase Edge Function. |
 
 Do not expose these values in client-side code or commit real values to the
 repository.

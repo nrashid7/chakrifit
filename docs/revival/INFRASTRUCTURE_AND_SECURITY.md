@@ -2,7 +2,7 @@
 
 ## Current architecture
 
-- TanStack Start/React on the existing Lovable-compatible runtime.
+- TanStack Start/React on Vercel using Nitro's Vercel preset.
 - Supabase Postgres, Auth, Storage, RLS, and scheduled Edge Function.
 - Teletalk official JSON API and official PDF media.
 - Mistral OCR plus post-scoped JSON extraction when a document is scanned.

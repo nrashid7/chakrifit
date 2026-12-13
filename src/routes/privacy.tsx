@@ -47,9 +47,9 @@ export const Route = createFileRoute("/privacy")({
         </PolicySection>
 
         <PolicySection title="AI parsing">
-          We send extracted resume text and public job circular text to Google Gemini via the
-          Lovable AI Gateway to extract structured fields and generate match explanations. The text
-          is not used to train any model.
+          We send extracted resume text and public job circular text to Google Gemini via the the
+          configured AI provider to extract structured fields and generate match explanations. The
+          text is not used to train any model.
         </PolicySection>
 
         <PolicySection title="Deletion">
