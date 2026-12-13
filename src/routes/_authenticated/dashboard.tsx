@@ -263,7 +263,7 @@ function Dashboard() {
 
 function DashboardSkeleton({ t }: { t: ReturnType<typeof useT> }) {
   return (
-    <div className="rounded-xl border bg-card/92 p-8 text-center text-muted-foreground shadow-sm">
+    <div className="rounded-xl border border-border/70 bg-card p-8 text-center text-muted-foreground">
       <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" />
       <p className="mt-3">{t("dash.loadingProfile")}</p>
     </div>
@@ -286,7 +286,7 @@ function Metric({
         ? "text-warning-foreground"
         : "text-foreground";
   return (
-    <div className="rounded-xl border bg-background p-4">
+    <div className="rounded-lg border border-border/70 bg-card p-4">
       <p className="text-xs font-medium uppercase text-muted-foreground">{label}</p>
       <p className={`mt-2 text-3xl font-bold ${toneClass}`}>{value}</p>
     </div>
@@ -612,7 +612,7 @@ function CrawlStatusPanel({ run, isLoading }: { run: CrawlRun | null; isLoading:
   const isLive = run?.status === "running" || run?.status === "queued";
 
   return (
-    <section className="rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5 sm:p-6">
+    <section className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase text-muted-foreground">Crawler status</p>

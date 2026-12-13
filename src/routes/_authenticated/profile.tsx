@@ -167,7 +167,7 @@ function ProfilePage() {
         description="Upload a newer resume anytime. ChakriFit extracts fields, then you can edit and save before recomputing matches."
       />
 
-      <label className="block cursor-pointer rounded-xl border-2 border-dashed border-primary/30 bg-card/92 p-8 text-center shadow-sm shadow-primary/5 transition hover:border-primary/50 hover:bg-accent/40">
+      <label className="block cursor-pointer rounded-xl border border-dashed border-primary/35 bg-card p-8 text-center transition-colors hover:border-primary/70 hover:bg-accent/40">
         <input
           type="file"
           accept=".pdf,.docx,.txt"
@@ -333,7 +333,7 @@ function ListEditor<T extends object>({
   render: (item: T, set: (n: T) => void) => ReactNode;
 }) {
   return (
-    <section className="space-y-3 rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5">
+    <section className="space-y-3 rounded-xl border border-border/70 bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <Label className="flex items-center gap-2 font-semibold">
           {icon}

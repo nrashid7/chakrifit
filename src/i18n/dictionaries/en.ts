@@ -133,6 +133,8 @@ export const en = {
   "jobs.filter.deadlineSoon": "Deadline soon",
   "jobs.loading": "Loading jobs...",
   "jobs.noResults": "No jobs match these filters.",
+  "jobs.showingResults": "Showing {shown} of {total} jobs",
+  "jobs.showMore": "Show more jobs",
 
   // Saved
   "saved.title": "Saved jobs",
@@ -245,6 +247,9 @@ export const en = {
   "landing.previewMatches": "Your matches",
   "landing.previewScored": "18 jobs scored",
   "landing.previewLive": "Live fit view",
+  "landing.visualAlt": "A Bangladeshi job seeker reviewing a job circular at her desk",
+  "landing.visualTitle": "Make each circular easier to understand",
+  "landing.visualCaption": "Review requirements, deadlines, and the original source in one place.",
   "landing.workflow": "Workflow",
   "landing.workflowTitle": "From CV to short list in minutes.",
   "landing.stepUpload": "Upload",

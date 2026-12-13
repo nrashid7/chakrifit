@@ -6,14 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import {
-  BriefcaseBusiness,
-  CheckCircle2,
-  LockKeyhole,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { BriefcaseBusiness, CheckCircle2, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useT } from "@/i18n";
 
@@ -71,42 +64,41 @@ function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1fr)_440px]">
-      <section className="hidden overflow-hidden bg-primary p-10 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
+    <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1fr)_minmax(440px,0.78fr)]">
+      <section className="hidden overflow-hidden bg-secondary/55 px-10 py-10 text-foreground lg:flex lg:flex-col lg:justify-between xl:px-16">
         <Link to="/" className="flex items-center gap-3 font-display text-xl font-bold">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground text-primary shadow-sm">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <BriefcaseBusiness className="h-5 w-5" />
           </span>
           ChakriFit
         </Link>
-        <div className="relative">
-          <div className="absolute -right-24 -top-20 h-72 w-72 rounded-full bg-primary-foreground/10 blur-3xl" />
-          <p className="flex items-center gap-2 text-sm font-semibold text-primary-foreground/75">
+        <div className="relative w-full max-w-3xl">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-primary">
             <Sparkles className="h-4 w-4" />
             {t("login.heroBadge")}
           </p>
-          <h1 className="mt-4 max-w-2xl text-balance text-5xl font-bold leading-tight">
+          <h1 className="mt-4 max-w-2xl text-balance font-display text-4xl font-bold leading-[1.08] tracking-[-0.04em] xl:text-5xl">
             {t("login.heroTitle")}
           </h1>
-          <div className="mt-10 max-w-xl rounded-xl border border-primary-foreground/18 bg-primary-foreground/8 p-4">
-            <div className="grid gap-3 text-sm text-primary-foreground/85">
-              <span className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4" /> {t("login.heroPrivate")}
-              </span>
-              <span className="flex items-center gap-2">
-                <LockKeyhole className="h-4 w-4" /> {t("login.heroRls")}
-              </span>
-              <span className="flex items-center gap-2">
-                <Mail className="h-4 w-4" /> {t("login.heroEmailGoogle")}
-              </span>
-            </div>
+          <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
+            <span className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-primary" /> {t("login.heroPrivate")}
+            </span>
+            <span className="flex items-center gap-2">
+              <LockKeyhole className="h-4 w-4 text-primary" /> {t("login.heroRls")}
+            </span>
           </div>
+          <img
+            src="/chakrifit-job-search.png"
+            alt={t("landing.visualAlt")}
+            className="mt-8 aspect-[2.4/1] w-full rounded-xl object-cover object-center"
+          />
         </div>
-        <p className="text-xs text-primary-foreground/70">{t("login.heroDisclaimer")}</p>
+        <p className="text-xs text-muted-foreground">{t("login.heroDisclaimer")}</p>
       </section>
 
-      <main className="relative flex items-center justify-center px-4 py-10">
-        <div className="absolute right-4 top-4 lg:hidden">
+      <main className="relative flex min-h-dvh items-center justify-center bg-card px-4 py-14 sm:px-8 lg:border-l lg:border-border/70">
+        <div className="absolute right-4 top-4 sm:right-8 sm:top-6">
           <LanguageToggle />
         </div>
         <div className="w-full max-w-sm">
@@ -120,16 +112,16 @@ function LoginPage() {
             ChakriFit
           </Link>
 
-          <div className="rounded-xl border bg-card/95 p-6 shadow-xl shadow-primary/10">
+          <div>
             {!configured && (
-              <div className="mb-5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-3 text-sm">
+              <div className="mb-6 border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm leading-6">
                 Account features are unavailable in this local environment because the Supabase URL
                 and publishable key are missing. Public live Teletalk listings are still available
                 from Browse Jobs.
               </div>
             )}
             <div className="mb-5">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-primary">
+              <div className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-primary">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {t("login.heroBadge")}
               </div>

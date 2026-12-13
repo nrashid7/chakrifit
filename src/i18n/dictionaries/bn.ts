@@ -127,6 +127,8 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "jobs.filter.deadlineSoon": "শীঘ্রই শেষ",
   "jobs.loading": "চাকরি লোড হচ্ছে...",
   "jobs.noResults": "এই ফিল্টারে কোনো চাকরি নেই।",
+  "jobs.showingResults": "{total}টি চাকরির মধ্যে {shown}টি দেখানো হচ্ছে",
+  "jobs.showMore": "আরও চাকরি দেখুন",
 
   "saved.title": "সংরক্ষিত চাকরি",
   "saved.badge": "আবেদনের তালিকা",
@@ -232,6 +234,9 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "landing.previewMatches": "আপনার ম্যাচ",
   "landing.previewScored": "১৮টি চাকরি স্কোর",
   "landing.previewLive": "লাইভ মিল দৃশ্য",
+  "landing.visualAlt": "একজন বাংলাদেশি চাকরিপ্রার্থী ডেস্কে বসে চাকরির বিজ্ঞপ্তি দেখছেন",
+  "landing.visualTitle": "প্রতিটি বিজ্ঞপ্তি বুঝুন সহজে",
+  "landing.visualCaption": "এক জায়গায় যোগ্যতা, শেষ তারিখ ও মূল উৎস দেখুন।",
   "landing.workflow": "কর্মপ্রবাহ",
   "landing.workflowTitle": "সিভি থেকে শর্টলিস্ট — কয়েক মিনিটে।",
   "landing.stepUpload": "আপলোড",

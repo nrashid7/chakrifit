@@ -8,7 +8,7 @@ import { listSaved, toggleSave } from "@/lib/saved.functions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { EmptyState, PageHeader, Surface } from "@/components/app-ui";
+import { EmptyState, PageHeader } from "@/components/app-ui";
 import {
   Select,
   SelectContent,
@@ -120,6 +120,7 @@ function JobsBrowser() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("deadline_asc");
+  const [visibleCount, setVisibleCount] = useState(30);
 
   const matchByJob = useMemo(() => {
     const map = new Map<string, MatchInfo>();
@@ -206,26 +207,35 @@ function JobsBrowser() {
       <PageHeader title={t("jobs.title")} description={t("jobs.subtitle")} icon={Search} />
 
       {sourceStatus === "live_preview" && (
-        <div className="rounded-lg border border-primary/20 bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">
+        <div className="border-l-2 border-primary bg-secondary/60 px-4 py-3 text-sm leading-6 text-muted-foreground">
           Live Teletalk positions, selected university and bank circulars, and private-sector leads
           discovered through CircularBD are shown in read-only preview mode. The source list is
-          still growing; confirm third-party listings with the employer before applying.
-          Sign-in, saved jobs, and profile matching become available after Supabase is configured.
+          still growing; confirm third-party listings with the employer before applying. Sign-in,
+          saved jobs, and profile matching become available after Supabase is configured.
         </div>
       )}
 
-      <Surface>
+      <section className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setVisibleCount(30);
+              }}
               placeholder={t("jobs.searchPlaceholder")}
               className="pl-9"
             />
           </div>
-          <Select value={sort} onValueChange={(v) => setSort(v as Sort)}>
+          <Select
+            value={sort}
+            onValueChange={(v) => {
+              setSort(v as Sort);
+              setVisibleCount(30);
+            }}
+          >
             <SelectTrigger className="w-full lg:w-56">
               <SelectValue />
             </SelectTrigger>
@@ -237,7 +247,13 @@ function JobsBrowser() {
           </Select>
         </div>
 
-        <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="mt-4">
+        <Tabs
+          value={filter}
+          onValueChange={(v) => {
+            setFilter(v as Filter);
+            setVisibleCount(30);
+          }}
+        >
           <TabsList className="flex w-full flex-wrap justify-start gap-1 bg-muted/60 p-1">
             <TabsTrigger value="all">
               {t("jobs.filter.all")} ({allJobs.length})
@@ -255,7 +271,7 @@ function JobsBrowser() {
             <TabsTrigger value="deadline_soon">{t("jobs.filter.deadlineSoon")}</TabsTrigger>
           </TabsList>
         </Tabs>
-      </Surface>
+      </section>
 
       {jobs.isLoading ? (
         <div className="py-16 text-center text-muted-foreground">
@@ -265,14 +281,14 @@ function JobsBrowser() {
       ) : visible.length === 0 ? (
         <EmptyState title={t("jobs.noResults")} description={t("jobs.subtitle")} icon={Search} />
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card/92 shadow-sm shadow-primary/5">
-          {visible.map((j) => {
+        <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+          {visible.slice(0, visibleCount).map((j) => {
             const m = matchByJob.get(j.id);
             const isSaved = savedSet.has(j.id);
             return (
               <article
                 key={j.id}
-                className="border-b p-4 transition last:border-b-0 hover:bg-accent/35 sm:p-5"
+                className="border-b border-border/70 p-4 transition-colors last:border-b-0 hover:bg-secondary/45 sm:p-5"
               >
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_180px]">
                   <div className="min-w-0">
@@ -299,7 +315,7 @@ function JobsBrowser() {
                       params={{ jobId: j.id }}
                       className="group mt-3 inline-flex max-w-full items-center gap-2"
                     >
-                      <h3 className="truncate text-lg font-semibold group-hover:underline">
+                      <h3 className="truncate text-lg font-semibold tracking-tight group-hover:text-primary">
                         {language === "bn" && j.title_bn ? j.title_bn : j.title}
                       </h3>
                       <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
@@ -362,6 +378,22 @@ function JobsBrowser() {
               </article>
             );
           })}
+          {visible.length > 30 && (
+            <div className="flex flex-col items-center gap-3 px-4 py-5 sm:flex-row sm:justify-between sm:px-5">
+              <p className="text-sm text-muted-foreground">
+                {t("jobs.showingResults", {
+                  shown: String(Math.min(visibleCount, visible.length)),
+                  total: String(visible.length),
+                })}
+              </p>
+              {visibleCount < visible.length && (
+                <Button variant="outline" onClick={() => setVisibleCount((count) => count + 30)}>
+                  {t("jobs.showMore")}
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

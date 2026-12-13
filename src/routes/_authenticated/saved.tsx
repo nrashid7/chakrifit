@@ -47,7 +47,7 @@ function SavedPage() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card/92 shadow-sm shadow-primary/5">
+        <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
           {saved.map((s) => (
             <article key={s.id} className="border-b p-4 last:border-b-0">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

@@ -12,7 +12,6 @@ import {
   ArrowRight,
   BookmarkCheck,
   CheckCircle2,
-  Clock,
   ExternalLink,
   FileSearch,
   LockKeyhole,
@@ -72,16 +71,16 @@ function Landing() {
       />
 
       <main>
-        <section className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:py-14">
+        <section className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[0.88fr_1.12fr] lg:gap-14 lg:py-20">
           <div className="max-w-3xl">
             <Badge variant="secondary" className="gap-2 px-3 py-1">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" />
               {t("landing.heroBadge")}
             </Badge>
-            <h1 className="mt-6 text-balance font-display text-4xl font-bold leading-[1.03] text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="mt-6 max-w-2xl text-balance font-display text-4xl font-bold leading-[1.04] tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[4.25rem]">
               {t("landing.heroTitle")}
             </h1>
-            <p className="mt-5 max-w-2xl text-base leading-8 text-muted-foreground sm:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
               {t("landing.heroSubtitle")}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -98,18 +97,17 @@ function Landing() {
                 </Button>
               </Link>
             </div>
-            <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted-foreground">
               <TrustItem icon={ShieldCheck} label={t("landing.trustIndependent")} />
               <TrustItem icon={LockKeyhole} label={t("landing.trustPrivate")} />
-              <TrustItem icon={Clock} label={t("landing.trustCrawler")} />
             </div>
           </div>
 
           <ProductPreview t={t} />
         </section>
 
-        <section id="workflow" className="border-y bg-card/72">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[0.7fr_1.3fr]">
+        <section id="workflow" className="border-y border-border/70 bg-card">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.7fr_1.3fr] lg:py-20">
             <div>
               <h2 className="max-w-md text-3xl font-bold leading-tight">
                 {t("landing.workflowTitle")}
@@ -118,7 +116,7 @@ function Landing() {
                 {t("landing.whyBody")}
               </p>
             </div>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-6 border-t border-border/70 pt-6 md:grid-cols-3 md:border-l md:border-t-0 md:pl-8 md:pt-0">
               <Step
                 icon={Upload}
                 title={t("landing.stepUpload")}
@@ -138,12 +136,12 @@ function Landing() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr]">
+        <section className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:py-20">
           <div>
             <h2 className="text-3xl font-bold">{t("landing.whyTitle")}</h2>
             <p className="mt-4 max-w-xl leading-7 text-muted-foreground">{t("landing.whyBody")}</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-x-8 sm:grid-cols-2">
             <Feature
               icon={CheckCircle2}
               title={t("landing.featRequirement")}
@@ -177,7 +175,7 @@ function Landing() {
               {t("landing.footerDisclaimer")}
             </p>
           </div>
-          <Accordion type="single" collapsible className="rounded-xl border bg-card/92 px-4">
+          <Accordion type="single" collapsible className="border-t border-border/70">
             {faqKeys.map((f, i) => (
               <AccordionItem key={f.q} value={`q${i}`}>
                 <AccordionTrigger className="text-left">{t(f.q)}</AccordionTrigger>
@@ -188,7 +186,7 @@ function Landing() {
         </section>
 
         <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
-          <div className="rounded-xl border bg-primary p-7 text-primary-foreground shadow-xl shadow-primary/15 sm:p-9">
+          <div className="rounded-2xl bg-primary p-7 text-primary-foreground sm:p-10">
             <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
               <div>
                 <h2 className="text-3xl font-bold">{t("landing.ctaTitle")}</h2>
@@ -212,40 +210,24 @@ function Landing() {
 function ProductPreview({ t }: { t: ReturnType<typeof useT> }) {
   return (
     <div className="relative">
-      <div className="absolute -inset-4 rounded-[2rem] bg-primary/10 blur-3xl" />
-      <div className="relative rounded-xl border bg-card/95 p-3 shadow-2xl shadow-primary/12">
-        <div className="rounded-lg border bg-background/80 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground">
-                {t("landing.previewMatches")}
-              </p>
-              <h2 className="mt-1 text-xl font-bold">{t("landing.previewScored")}</h2>
-            </div>
-            <Badge>{t("landing.previewLive")}</Badge>
-          </div>
-          <div className="mt-4 grid gap-3">
-            <PreviewMatch
-              score="92%"
-              title="Assistant Engineer"
-              org="Public Works Department"
-              tone="eligible"
-              notes={["Bachelor meets requirement", "Age within limit"]}
-            />
-            <PreviewMatch
-              score="68%"
-              title="Sub Assistant Officer"
-              org="Bangladesh Railway"
-              tone="partial"
-              notes={["Subject close match", "Experience unclear"]}
-            />
-            <PreviewMatch
-              score="31%"
-              title="Account Assistant"
-              org="Finance Division"
-              tone="not"
-              notes={["Required commerce subject missing"]}
-            />
+      <div className="overflow-hidden rounded-2xl bg-secondary">
+        <img
+          src="/chakrifit-job-search.png"
+          alt={t("landing.visualAlt")}
+          className="aspect-[1.06/1] w-full object-cover object-center sm:aspect-[1.18/1] lg:aspect-[1.02/1]"
+          fetchPriority="high"
+        />
+      </div>
+      <div className="absolute bottom-4 left-4 right-4 rounded-xl border border-white/50 bg-white/95 p-4 shadow-lg shadow-black/10 backdrop-blur sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+            <FileSearch className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="font-semibold text-foreground">{t("landing.visualTitle")}</p>
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">
+              {t("landing.visualCaption")}
+            </p>
           </div>
         </div>
       </div>
@@ -255,68 +237,32 @@ function ProductPreview({ t }: { t: ReturnType<typeof useT> }) {
 
 function TrustItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-card/70 px-3 py-2">
-      <Icon className="h-4 w-4 text-primary" />
+    <div className="flex items-center gap-2">
+      <Icon className="h-4 w-4 shrink-0 text-primary" />
       <span>{label}</span>
     </div>
   );
 }
 
-function PreviewMatch({
-  score,
-  title,
-  org,
-  tone,
-  notes,
-}: {
-  score: string;
-  title: string;
-  org: string;
-  tone: "eligible" | "partial" | "not";
-  notes: string[];
-}) {
-  const toneClass =
-    tone === "eligible"
-      ? "text-success"
-      : tone === "partial"
-        ? "text-warning-foreground"
-        : "text-muted-foreground";
-  return (
-    <article className="rounded-lg border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-semibold">{title}</h3>
-          <p className="text-sm text-muted-foreground">{org}</p>
-        </div>
-        <div className={`text-2xl font-bold tabular-nums ${toneClass}`}>{score}</div>
-      </div>
-      <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-        {notes.map((note) => (
-          <li key={note} className="flex gap-2">
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            {note}
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
-}
-
 function Step({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
   return (
-    <article className="rounded-xl border bg-background/70 p-5">
-      <Icon className="h-5 w-5 text-primary" />
-      <h3 className="mt-4 font-semibold">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{body}</p>
+    <article className="border-t border-border/70 pt-5 md:border-0 md:pt-0">
+      <div className="flex items-center gap-2 text-xs font-bold tabular-nums text-primary">
+        <Icon className="h-4 w-4" />
+        <span>{title}</span>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{body}</p>
     </article>
   );
 }
 
 function Feature({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
   return (
-    <article className="rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5">
-      <Icon className="h-5 w-5 text-primary" />
-      <h3 className="mt-4 font-semibold">{title}</h3>
+    <article className="border-t border-border/70 py-5 first:border-t-0 sm:first:border-t sm:[&:nth-child(-n+2)]:border-t-0">
+      <div className="flex items-center gap-2">
+        <Icon className="h-4 w-4 text-primary" />
+        <h3 className="font-semibold">{title}</h3>
+      </div>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{body}</p>
     </article>
   );

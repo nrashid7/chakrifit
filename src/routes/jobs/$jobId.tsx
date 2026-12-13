@@ -373,7 +373,7 @@ function JobDetail() {
         </div>
       </Surface>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-x-8 gap-y-4 border-y border-border/70 bg-card px-5 py-5 md:grid-cols-3 md:px-6">
         <Field icon={<Timer className="h-4 w-4 text-primary" />} label={t("job.ageRequirement")}>
           {ageText}
         </Field>
@@ -505,7 +505,7 @@ function JobDetail() {
       )}
 
       {myMatch && (
-        <section className="rounded-xl border bg-card/92 p-6 shadow-sm shadow-primary/5">
+        <section className="rounded-xl border border-primary/20 bg-secondary/45 p-6">
           <h2 className="font-semibold">
             {t("job.matchExplanation", {
               status: eligibilityLabel(myMatch.eligibility_status, t).toLowerCase(),
@@ -604,12 +604,12 @@ function RequirementsBadge({
 
 function Field({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+    <section className="border-t border-border/70 pt-4 first:border-t-0 first:pt-0 md:first:border-t md:first:pt-4">
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {icon}
         {label}
       </div>
-      <div className="mt-3 text-sm">{children}</div>
+      <div className="mt-2 text-base font-semibold">{children}</div>
     </section>
   );
 }
@@ -624,8 +624,8 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5 sm:p-6">
-      <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
+    <section className="border-t border-border/70 pt-6">
+      <div className="mb-4 flex items-center gap-2 text-base font-semibold">
         {icon}
         {title}
       </div>

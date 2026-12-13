@@ -70,7 +70,7 @@ export const Route = createFileRoute("/terms")({
 
 function TermsSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm">
+    <section className="rounded-xl border border-border/70 bg-card p-5">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-2 text-muted-foreground">{children}</p>
     </section>

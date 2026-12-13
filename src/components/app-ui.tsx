@@ -21,23 +21,22 @@ export function PageHeader({
   compact?: boolean;
 }) {
   return (
-    <header
-      className={cn(
-        "rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5",
-        compact ? "sm:p-5" : "sm:p-6",
-      )}
-    >
+    <header className={cn("border-b border-border/80 pb-5", compact ? "sm:pb-5" : "sm:pb-6")}>
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           {eyebrow && (
-            <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-primary">
+            <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-primary">
               {Icon && <Icon className="h-4 w-4" />}
               <span>{eyebrow}</span>
             </div>
           )}
-          <h1 className="text-2xl font-bold leading-tight text-balance sm:text-3xl">{title}</h1>
+          <h1 className="text-3xl font-bold leading-tight tracking-[-0.035em] text-balance sm:text-4xl">
+            {title}
+          </h1>
           {description && (
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{description}</p>
+            <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+              {description}
+            </p>
           )}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2 lg:justify-end">{actions}</div>}
@@ -66,7 +65,7 @@ export function MetricTile({
           ? "text-destructive"
           : "text-foreground";
   return (
-    <div className="rounded-xl border bg-background/70 p-4 shadow-sm shadow-primary/5">
+    <div className="rounded-lg border border-border/70 bg-card p-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-semibold text-muted-foreground">{label}</p>
         {Icon && <Icon className={cn("h-4 w-4", toneClass)} />}
@@ -88,8 +87,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border bg-card/92 p-8 text-center shadow-sm shadow-primary/5">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-primary">
+    <section className="rounded-xl border border-border/70 bg-card p-8 text-center">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-secondary text-primary">
         <Icon className="h-6 w-6" />
       </div>
       <h2 className="mt-4 text-xl font-bold">{title}</h2>
@@ -113,9 +112,7 @@ export function Surface({
   className?: string;
 }) {
   return (
-    <section
-      className={cn("rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5", className)}
-    >
+    <section className={cn("rounded-xl border border-border/70 bg-card p-5", className)}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && (

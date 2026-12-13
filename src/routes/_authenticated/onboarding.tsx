@@ -182,7 +182,7 @@ function Onboarding() {
       <Stepper step={step} t={t} />
 
       {step === 1 && (
-        <label className="block cursor-pointer rounded-xl border-2 border-dashed border-primary/30 bg-card/92 p-10 text-center shadow-sm shadow-primary/5 transition hover:border-primary/50 hover:bg-accent/40">
+        <label className="block cursor-pointer rounded-xl border border-dashed border-primary/35 bg-card p-10 text-center transition-colors hover:border-primary/70 hover:bg-accent/40">
           <input
             type="file"
             accept=".pdf,.docx,.txt"
@@ -204,7 +204,7 @@ function Onboarding() {
       {step === 4 && <Processing title={t("onboard.matching")} body={t("onboard.matchingHint")} />}
 
       {step === 3 && (
-        <div className="space-y-5 rounded-xl border bg-card/92 p-5 shadow-sm shadow-primary/5 sm:p-6">
+        <div className="space-y-5 rounded-xl border border-border/70 bg-card p-5 sm:p-6">
           <div>
             <h2 className="text-xl font-semibold">{t("onboard.reviewTitle")}</h2>
             <p className="text-sm text-muted-foreground">{t("onboard.reviewHint")}</p>
@@ -411,7 +411,7 @@ function Onboarding() {
 
 function Processing({ title, body }: { title: string; body: string }) {
   return (
-    <div className="rounded-xl border bg-card/92 p-10 text-center shadow-sm shadow-primary/5">
+    <div className="rounded-xl border border-border/70 bg-card p-10 text-center">
       <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
       <p className="mt-3 font-medium">{title}</p>
       <p className="mt-1 text-xs text-muted-foreground">{body}</p>
@@ -421,7 +421,7 @@ function Processing({ title, body }: { title: string; body: string }) {
 
 function Panel({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <Surface className="bg-background/72 p-4">
+    <Surface className="bg-background p-4">
       <div className="mb-4 flex items-center gap-2 font-medium">
         {icon}
         {title}
@@ -439,7 +439,7 @@ function Stepper({ step, t }: { step: number; t: ReturnType<typeof useT> }) {
     { n: 4, label: t("onboard.step.match") },
   ];
   return (
-    <ol className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/92 p-3 text-xs shadow-sm shadow-primary/5">
+    <ol className="flex flex-wrap items-center gap-2 border-y border-border/70 bg-card px-3 py-4 text-xs">
       {items.map((it, i) => {
         const done = step > it.n;
         const active = step === it.n;
