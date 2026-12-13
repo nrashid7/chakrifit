@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -24,7 +24,6 @@ import {
   BookmarkPlus,
   CalendarClock,
   ExternalLink,
-  LogIn,
   Loader2,
   Search,
 } from "lucide-react";
@@ -59,6 +58,7 @@ type JobRow = {
   deadline: string | null;
   salary: string | null;
   circular_url: string | null;
+  application_url: string | null;
   parsed_json: unknown;
   created_at?: string | null;
 };
@@ -81,7 +81,6 @@ type Sort = "deadline_asc" | "score_desc" | "newest";
 function JobsBrowser() {
   const t = useT();
   const { language } = useLanguage();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const initialJobs = Route.useLoaderData();
   const listJobsFn = useServerFn(listJobs);
@@ -207,15 +206,18 @@ function JobsBrowser() {
       <PageHeader title={t("jobs.title")} description={t("jobs.subtitle")} icon={Search} />
 
       {sourceStatus === "live_preview" && (
-        <div className="border-l-2 border-primary bg-secondary/60 px-4 py-3 text-sm leading-6 text-muted-foreground">
-          Live Teletalk positions, selected university and bank circulars, and private-sector leads
-          discovered through CircularBD are shown in read-only preview mode. The source list is
-          still growing; confirm third-party listings with the employer before applying. Sign-in,
-          saved jobs, and profile matching become available after Supabase is configured.
+        <div className="flex items-start gap-3 border-y border-border/70 py-3 text-sm leading-6 text-muted-foreground">
+          <span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" />
+          <p>
+            Live Teletalk positions, selected university and bank circulars, and private-sector
+            leads discovered through CircularBD are shown in read-only preview mode. The source list
+            is still growing; confirm third-party listings with the employer before applying.
+            Sign-in, saved jobs, and profile matching become available after Supabase is configured.
+          </p>
         </div>
       )}
 
-      <section className="space-y-4">
+      <section className="space-y-4 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -254,7 +256,7 @@ function JobsBrowser() {
             setVisibleCount(30);
           }}
         >
-          <TabsList className="flex w-full flex-wrap justify-start gap-1 bg-muted/60 p-1">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-muted/65 p-1">
             <TabsTrigger value="all">
               {t("jobs.filter.all")} ({allJobs.length})
             </TabsTrigger>
@@ -281,98 +283,116 @@ function JobsBrowser() {
       ) : visible.length === 0 ? (
         <EmptyState title={t("jobs.noResults")} description={t("jobs.subtitle")} icon={Search} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+            <span>
+              {t("jobs.showingResults", {
+                shown: String(Math.min(visibleCount, visible.length)),
+                total: String(visible.length),
+              })}
+            </span>
+            {sourceStatus === "live_preview" && (
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em]">
+                {t("jobs.publicListings")}
+              </span>
+            )}
+          </div>
           {visible.slice(0, visibleCount).map((j) => {
             const m = matchByJob.get(j.id);
             const isSaved = savedSet.has(j.id);
+            const applicationUrl = safeExternalUrl(j.application_url);
+            const deadlinePassed =
+              !!j.deadline && new Date(`${j.deadline}T23:59:59+06:00`) < new Date();
             return (
               <article
                 key={j.id}
-                className="border-b border-border/70 p-4 transition-colors last:border-b-0 hover:bg-secondary/45 sm:p-5"
+                className="group relative grid gap-5 overflow-hidden rounded-xl border border-border/70 bg-card px-5 py-5 transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_14px_40px_rgba(23,32,23,0.08)] sm:grid-cols-[minmax(0,1fr)_auto] sm:px-6"
               >
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_180px]">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {m && (
-                        <Badge
-                          variant={m.status === "eligible" ? "default" : "outline"}
-                          className="capitalize"
-                        >
-                          {eligibilityLabel(m.status, t)}
-                        </Badge>
-                      )}
-                      {j.deadline && (
-                        <Badge variant="secondary" className="gap-1">
-                          <CalendarClock className="h-3 w-3" />
-                          {j.deadline}
-                        </Badge>
-                      )}
-                      {j.salary && <Badge variant="outline">{j.salary}</Badge>}
-                      <RequirementsBadge status={getRequirementsStatus(j.parsed_json)} t={t} />
-                    </div>
-                    <Link
-                      to="/jobs/$jobId"
-                      params={{ jobId: j.id }}
-                      className="group mt-3 inline-flex max-w-full items-center gap-2"
-                    >
-                      <h3 className="truncate text-lg font-semibold tracking-tight group-hover:text-primary">
-                        {language === "bn" && j.title_bn ? j.title_bn : j.title}
-                      </h3>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
-                    </Link>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {language === "bn" && j.organization_name_bn
-                        ? j.organization_name_bn
-                        : (j.organization ?? t("common.bangladeshGov"))}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-end">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-1 bg-primary opacity-0 transition-opacity group-hover:opacity-100"
+                />
+                <div className="min-w-0 pl-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RequirementsBadge status={getRequirementsStatus(j.parsed_json)} t={t} />
                     {m && (
-                      <div className="text-3xl font-bold tabular-nums text-foreground">
-                        {m.score}%
-                      </div>
+                      <Badge variant={m.status === "eligible" ? "default" : "outline"}>
+                        {eligibilityLabel(m.status, t)}
+                      </Badge>
                     )}
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Link to="/jobs/$jobId" params={{ jobId: j.id }}>
-                        <Button size="sm" variant="outline">
-                          {t("common.details")}
-                        </Button>
-                      </Link>
-                      {j.circular_url && (
-                        <a href={j.circular_url} target="_blank" rel="noreferrer">
-                          <Button
-                            size="icon"
-                            variant="outline"
-                            aria-label={t("job.officialCircular")}
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </Button>
-                        </a>
-                      )}
-                      {signedIn ? (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={isSaved ? t("common.saved") : t("job.saveJob")}
-                          onClick={() => handleToggle(j.id)}
-                        >
-                          {isSaved ? (
-                            <BookmarkCheck className="h-4 w-4 text-primary" />
-                          ) : (
-                            <BookmarkPlus className="h-4 w-4" />
-                          )}
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate({ to: "/login" })}
-                        >
-                          <LogIn className="h-4 w-4" />
-                          {t("nav.getStarted")}
-                        </Button>
-                      )}
+                  </div>
+                  <Link
+                    to="/jobs/$jobId"
+                    params={{ jobId: j.id }}
+                    className="mt-3 block max-w-3xl text-pretty text-xl font-bold leading-snug tracking-[-0.025em] text-foreground transition-colors hover:text-primary sm:text-2xl"
+                  >
+                    {language === "bn" && j.title_bn ? j.title_bn : j.title}
+                  </Link>
+                  <p className="mt-1.5 truncate text-sm font-medium text-muted-foreground">
+                    {language === "bn" && j.organization_name_bn
+                      ? j.organization_name_bn
+                      : (j.organization ?? t("common.bangladeshGov"))}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                    {j.deadline && (
+                      <span
+                        className={
+                          deadlinePassed
+                            ? "flex items-center gap-1.5 text-muted-foreground/75"
+                            : "flex items-center gap-1.5 text-foreground/80"
+                        }
+                      >
+                        <CalendarClock className="h-4 w-4 text-primary" />
+                        <span className="text-muted-foreground">{t("common.deadline")}</span>
+                        <span className="font-semibold tabular-nums">{j.deadline}</span>
+                      </span>
+                    )}
+                    {j.salary && <span className="font-medium text-foreground/75">{j.salary}</span>}
+                    {j.circular_url && (
+                      <a
+                        href={j.circular_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      >
+                        {t("job.officialCircular")} <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-4 sm:flex-col sm:items-end sm:justify-center sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+                  {m && (
+                    <div className="font-mono text-xs font-semibold tabular-nums text-foreground/65">
+                      {m.score}% {t("common.yourScore")}
                     </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    {signedIn && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={isSaved ? t("common.saved") : t("job.saveJob")}
+                        onClick={() => handleToggle(j.id)}
+                      >
+                        {isSaved ? (
+                          <BookmarkCheck className="h-4 w-4 text-primary" />
+                        ) : (
+                          <BookmarkPlus className="h-4 w-4" />
+                        )}
+                      </Button>
+                    )}
+                    {!deadlinePassed && applicationUrl && (
+                      <a href={applicationUrl} target="_blank" rel="noreferrer">
+                        <Button size="sm" className="min-w-[108px] font-semibold">
+                          {t("job.applyNow")} <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </a>
+                    )}
+                    <Link to="/jobs/$jobId" params={{ jobId: j.id }}>
+                      <Button size="sm" variant="outline" className="min-w-[96px]">
+                        {t("common.details")}
+                      </Button>
+                    </Link>
                   </div>
                 </div>
               </article>
@@ -416,4 +436,14 @@ function RequirementsBadge({
   if (status === "parsed") return <Badge variant="secondary">{t("req.parsed")}</Badge>;
   if (status === "partial") return <Badge variant="outline">{t("req.partial")}</Badge>;
   return <Badge variant="outline">{t("req.verify")}</Badge>;
+}
+
+function safeExternalUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }

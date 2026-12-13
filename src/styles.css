@@ -45,30 +45,30 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.978 0.006 160);
-  --foreground: oklch(0.2 0.025 160);
+  --background: oklch(0.985 0.002 100);
+  --foreground: oklch(0.19 0.012 150);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.025 160);
+  --card-foreground: oklch(0.19 0.012 150);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.025 160);
-  --primary: oklch(0.39 0.105 160);
-  --primary-foreground: oklch(0.99 0.004 160);
-  --secondary: oklch(0.94 0.012 160);
-  --secondary-foreground: oklch(0.26 0.035 160);
-  --muted: oklch(0.952 0.006 160);
-  --muted-foreground: oklch(0.46 0.018 160);
-  --accent: oklch(0.93 0.024 160);
-  --accent-foreground: oklch(0.24 0.045 160);
+  --popover-foreground: oklch(0.19 0.012 150);
+  --primary: oklch(0.82 0.19 132);
+  --primary-foreground: oklch(0.19 0.025 150);
+  --secondary: oklch(0.95 0.006 100);
+  --secondary-foreground: oklch(0.25 0.015 150);
+  --muted: oklch(0.96 0.003 100);
+  --muted-foreground: oklch(0.46 0.01 150);
+  --accent: oklch(0.93 0.035 132);
+  --accent-foreground: oklch(0.23 0.04 150);
   --destructive: oklch(0.54 0.19 25);
   --destructive-foreground: oklch(0.99 0 0);
   --success: oklch(0.46 0.14 154);
   --success-foreground: oklch(0.99 0 0);
   --warning: oklch(0.78 0.145 83);
   --warning-foreground: oklch(0.22 0.05 75);
-  --border: oklch(0.89 0.008 160);
-  --input: oklch(0.87 0.01 160);
-  --ring: oklch(0.49 0.12 160);
-  --chart-1: oklch(0.39 0.105 160);
+  --border: oklch(0.9 0.004 100);
+  --input: oklch(0.87 0.005 100);
+  --ring: oklch(0.72 0.16 132);
+  --chart-1: oklch(0.82 0.19 132);
   --chart-2: oklch(0.62 0.15 154);
   --chart-3: oklch(0.58 0.2 27);
   --chart-4: oklch(0.76 0.15 82);
@@ -149,5 +149,44 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@keyframes radar-orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes radar-drift {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.012);
+  }
+}
+
+.radar-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 4%) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(90deg, transparent, #000 24%, #000 82%, transparent);
+}
+
+.radar-orbit {
+  animation: radar-orbit 48s linear infinite;
+}
+
+.radar-art {
+  animation: radar-drift 13s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-orbit,
+  .radar-art {
+    animation: none;
   }
 }

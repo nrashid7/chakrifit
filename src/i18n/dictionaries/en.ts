@@ -59,6 +59,7 @@ export const en = {
   "job.officialCircular": "Official circular",
   "job.viewSourceListing": "View source listing",
   "job.saveJob": "Save job",
+  "job.applyNow": "Apply",
   "job.reparsePdf": "Re-parse PDF",
   "job.reparseSuccess": "Re-parsed successfully",
   "job.yearsMin": "{min} to {max} years",
@@ -135,6 +136,7 @@ export const en = {
   "jobs.noResults": "No jobs match these filters.",
   "jobs.showingResults": "Showing {shown} of {total} jobs",
   "jobs.showMore": "Show more jobs",
+  "jobs.publicListings": "Public listings",
 
   // Saved
   "saved.title": "Saved jobs",
@@ -252,6 +254,7 @@ export const en = {
   "landing.visualAlt": "A Bangladeshi job seeker reviewing a job circular at her desk",
   "landing.visualTitle": "Make each circular easier to understand",
   "landing.visualCaption": "Review requirements, deadlines, and the original source in one place.",
+  "landing.radarCaption": "CHAKRIFIT / ELIGIBILITY RADAR",
   "landing.workflow": "Workflow",
   "landing.workflowTitle": "From CV to short list in minutes.",
   "landing.stepUpload": "Upload",

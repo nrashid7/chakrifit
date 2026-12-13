@@ -55,6 +55,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "job.officialCircular": "অফিসিয়াল বিজ্ঞপ্তি",
   "job.viewSourceListing": "চাকরির সূত্র দেখুন",
   "job.saveJob": "চাকরি সংরক্ষণ করুন",
+  "job.applyNow": "আবেদন করুন",
   "job.reparsePdf": "PDF আবার পড়ুন",
   "job.reparseSuccess": "আবার পড়া সম্পন্ন",
   "job.yearsMin": "{min} থেকে {max} বছর",
@@ -129,6 +130,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "jobs.noResults": "এই ফিল্টারে কোনো চাকরি নেই।",
   "jobs.showingResults": "{total}টি চাকরির মধ্যে {shown}টি দেখানো হচ্ছে",
   "jobs.showMore": "আরও চাকরি দেখুন",
+  "jobs.publicListings": "সবার জন্য উন্মুক্ত চাকরি",
 
   "saved.title": "সংরক্ষিত চাকরি",
   "saved.badge": "আবেদনের তালিকা",
@@ -239,6 +241,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "landing.visualAlt": "একজন বাংলাদেশি চাকরিপ্রার্থী ডেস্কে বসে চাকরির বিজ্ঞপ্তি দেখছেন",
   "landing.visualTitle": "প্রতিটি বিজ্ঞপ্তি বুঝুন সহজে",
   "landing.visualCaption": "এক জায়গায় যোগ্যতা, শেষ তারিখ ও মূল উৎস দেখুন।",
+  "landing.radarCaption": "চাকরিফিট / যোগ্যতা রাডার",
   "landing.workflow": "কর্মপ্রবাহ",
   "landing.workflowTitle": "সিভি থেকে শর্টলিস্ট — কয়েক মিনিটে।",
   "landing.stepUpload": "আপলোড",

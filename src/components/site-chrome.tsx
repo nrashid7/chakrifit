@@ -3,10 +3,23 @@ import type { ReactNode } from "react";
 import { BriefcaseBusiness, ShieldCheck } from "lucide-react";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useT } from "@/i18n";
+import { cn } from "@/lib/utils";
 
-export function SiteHeader({ right }: { right?: ReactNode }) {
+export function SiteHeader({
+  right,
+  theme = "light",
+}: {
+  right?: ReactNode;
+  theme?: "light" | "dark";
+}) {
+  const dark = theme === "dark";
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/95 backdrop-blur-xl">
+    <header
+      className={cn(
+        "sticky top-0 z-40 border-b backdrop-blur-xl",
+        dark ? "border-white/10 bg-[#10120f]/95 text-white" : "border-border/70 bg-background/95",
+      )}
+    >
       <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
         <Link
           to="/"
@@ -18,7 +31,7 @@ export function SiteHeader({ right }: { right?: ReactNode }) {
           <span className="truncate">ChakriFit</span>
         </Link>
         <div className="flex min-w-0 items-center gap-1 overflow-x-auto text-sm sm:gap-2">
-          <LanguageToggle />
+          <LanguageToggle dark={dark} />
           {right}
         </div>
       </div>

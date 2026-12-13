@@ -51,15 +51,24 @@ function Landing() {
   return (
     <div className="min-h-screen">
       <SiteHeader
+        theme="dark"
         right={
           <>
             <Link to="/jobs">
-              <Button variant="ghost" size="sm">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-white/80 hover:bg-white/10 hover:text-white"
+              >
                 {t("nav.browseJobs")}
               </Button>
             </Link>
             <Link to="/login">
-              <Button variant="ghost" size="sm">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-white/80 hover:bg-white/10 hover:text-white"
+              >
                 {t("nav.logIn")}
               </Button>
             </Link>
@@ -71,39 +80,49 @@ function Landing() {
       />
 
       <main>
-        <section className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[0.88fr_1.12fr] lg:gap-14 lg:py-20">
-          <div className="max-w-3xl">
-            <Badge variant="secondary" className="gap-2 px-3 py-1">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              {t("landing.heroBadge")}
-            </Badge>
-            <h1 className="mt-6 max-w-2xl text-balance font-display text-4xl font-bold leading-[1.04] tracking-[-0.045em] text-foreground sm:text-5xl lg:text-[4.25rem]">
-              {t("landing.heroTitle")}
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-              {t("landing.heroSubtitle")}
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/login">
-                <Button size="lg" className="w-full sm:w-auto">
-                  <Upload className="h-4 w-4" />
-                  {t("landing.uploadResume")}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link to="/jobs">
-                <Button size="lg" variant="outline" className="w-full bg-card/80 sm:w-auto">
-                  {t("nav.browseJobs")}
-                </Button>
-              </Link>
+        <section className="relative isolate overflow-hidden bg-[#10120f] text-white">
+          <div aria-hidden="true" className="radar-grid pointer-events-none absolute inset-0" />
+          <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 py-10 sm:px-6 sm:py-14 md:min-h-[min(760px,calc(100svh-4rem))] md:grid-cols-[0.86fr_1.14fr] md:gap-4 lg:gap-10 lg:py-16">
+            <div className="relative z-10 max-w-3xl py-4 md:py-10">
+              <Badge
+                variant="outline"
+                className="gap-2 border-primary/45 bg-primary/10 px-3 py-1 text-primary"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {t("landing.heroBadge")}
+              </Badge>
+              <h1 className="mt-6 max-w-2xl text-balance font-display text-4xl font-bold leading-[1.02] tracking-[-0.055em] text-white sm:text-5xl lg:text-[4.35rem]">
+                {t("landing.heroTitle")}
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-7 text-white/65 sm:text-lg sm:leading-8">
+                {t("landing.heroSubtitle")}
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link to="/login">
+                  <Button size="lg" className="w-full sm:w-auto">
+                    <Upload className="h-4 w-4" />
+                    {t("landing.uploadResume")}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link to="/jobs">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full border-white/20 bg-white/[0.04] text-white hover:bg-white/10 hover:text-white sm:w-auto"
+                  >
+                    {t("nav.browseJobs")}
+                  </Button>
+                </Link>
+              </div>
+              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-white/60">
+                <TrustItem icon={ShieldCheck} label={t("landing.trustIndependent")} />
+                <TrustItem icon={LockKeyhole} label={t("landing.trustPrivate")} />
+              </div>
             </div>
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted-foreground">
-              <TrustItem icon={ShieldCheck} label={t("landing.trustIndependent")} />
-              <TrustItem icon={LockKeyhole} label={t("landing.trustPrivate")} />
-            </div>
-          </div>
 
-          <ProductPreview t={t} />
+            <ProductPreview t={t} />
+          </div>
         </section>
 
         <section id="workflow" className="border-y border-border/70 bg-card">
@@ -209,27 +228,33 @@ function Landing() {
 
 function ProductPreview({ t }: { t: ReturnType<typeof useT> }) {
   return (
-    <div className="relative">
-      <div className="overflow-hidden rounded-2xl bg-secondary">
+    <div className="relative mx-auto w-full max-w-[640px] py-3 md:py-0">
+      <div className="relative aspect-square overflow-hidden rounded-[50%] border border-white/10 bg-[#111510] shadow-[0_0_90px_rgba(190,255,72,0.08)]">
         <img
-          src="/chakrifit-job-search.png"
-          alt={t("landing.visualAlt")}
-          className="aspect-[1.06/1] w-full object-cover object-center sm:aspect-[1.18/1] lg:aspect-[1.02/1]"
+          src="/eligibility-radar.png"
+          alt=""
+          aria-hidden="true"
+          className="radar-art absolute inset-0 h-full w-full object-contain"
           fetchPriority="high"
         />
-      </div>
-      <div className="absolute bottom-4 left-4 right-4 rounded-xl border border-white/50 bg-white/95 p-4 shadow-lg shadow-black/10 backdrop-blur sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-sm sm:p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
-            <FileSearch className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="font-semibold text-foreground">{t("landing.visualTitle")}</p>
-            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-              {t("landing.visualCaption")}
-            </p>
-          </div>
+        <div className="radar-orbit pointer-events-none absolute inset-[8%] m-auto aspect-square w-[84%] rounded-full border border-dashed border-white/15">
+          <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-primary shadow-[0_0_20px_rgba(190,255,72,0.85)]" />
         </div>
+        <div className="absolute left-[8%] top-[22%] rounded-md border border-white/10 bg-[#10120f]/85 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-white/80 backdrop-blur">
+          <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[#ff8878]" />
+          {t("job.ageRequirement")}
+        </div>
+        <div className="absolute right-[4%] top-[38%] rounded-md border border-white/10 bg-[#10120f]/85 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-white/80 backdrop-blur">
+          <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-cyan-300" />
+          {t("job.educationRequirements")}
+        </div>
+        <div className="absolute bottom-[20%] left-[13%] rounded-md border border-white/10 bg-[#10120f]/85 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-white/80 backdrop-blur">
+          <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-primary" />
+          {t("common.deadline")}
+        </div>
+      </div>
+      <div className="absolute bottom-0 right-1 rounded bg-[#10120f] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.2em] text-white/40 md:bottom-3">
+        {t("landing.radarCaption")}
       </div>
     </div>
   );
