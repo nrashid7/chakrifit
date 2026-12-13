@@ -57,6 +57,7 @@ export const en = {
   "job.selectionDocuments": "Selection & Documents",
   "job.circularSummary": "Circular Summary",
   "job.officialCircular": "Official circular",
+  "job.viewSourceListing": "View source listing",
   "job.saveJob": "Save job",
   "job.reparsePdf": "Re-parse PDF",
   "job.reparseSuccess": "Re-parsed successfully",
@@ -117,9 +118,9 @@ export const en = {
   "dash.removedFromSaved": "Removed from saved",
 
   // Browse jobs
-  "jobs.title": "Browse government jobs",
+  "jobs.title": "Browse jobs",
   "jobs.subtitle":
-    "Every circular ingested from Teletalk Alljobs. Filter by eligibility, save what you want to apply for, and open the official PDF in one click.",
+    "Browse current Teletalk Alljobs positions, selected university and bank circulars, and private-sector leads found through CircularBD. Coverage is still growing, and third-party leads need confirmation against the employer's notice before you apply.",
   "jobs.searchPlaceholder": "Search by title or organization...",
   "jobs.sort.deadline": "Deadline (soonest)",
   "jobs.sort.score": "Match score (highest)",

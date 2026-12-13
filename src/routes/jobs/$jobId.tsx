@@ -41,7 +41,9 @@ type JobDetailRow = {
   description: string | null;
   circular_url: string | null;
   application_url: string | null;
+  source?: string | null;
   source_published_date: string | null;
+  source_status?: string | null;
   is_active: boolean;
   age_limit: { min_age?: number | null; max_age?: number | null } | null;
   education_requirements: { required_degrees?: string[]; required_subjects?: string[] } | null;
@@ -185,6 +187,7 @@ function JobDetail() {
   const applicationUrl = stringValue(llm.application_url);
   const officialApplicationUrl =
     safeExternalUrl(j.application_url) ?? safeExternalUrl(applicationUrl);
+  const needsOfficialSourceReview = j.source_status === "needs_official_review";
   const documentsRequired = stringList(llm.documents_required);
   const specialConditions = stringList(llm.special_conditions);
 
@@ -309,11 +312,22 @@ function JobDetail() {
             </p>
           </div>
         </div>
+        {needsOfficialSourceReview && (
+          <div
+            role="status"
+            className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm"
+          >
+            This listing came from a third-party job source and has not been confirmed against the
+            employer's notice. Verify the role, eligibility, application method, and deadline with
+            the employer before applying.
+          </div>
+        )}
         <div className="mt-5 flex flex-col gap-2 border-t pt-5 sm:flex-row sm:flex-wrap">
           {j.circular_url && (
             <a href={j.circular_url} target="_blank" rel="noreferrer">
               <Button variant="outline" className="w-full sm:w-auto">
-                <ExternalLink className="h-4 w-4" /> {t("job.officialCircular")}
+                <ExternalLink className="h-4 w-4" />
+                {j.source === "circularbd" ? t("job.viewSourceListing") : t("job.officialCircular")}
               </Button>
             </a>
           )}

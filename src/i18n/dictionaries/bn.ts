@@ -53,6 +53,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "job.selectionDocuments": "নির্বাচন ও কাগজপত্র",
   "job.circularSummary": "বিজ্ঞপ্তির সারাংশ",
   "job.officialCircular": "অফিসিয়াল বিজ্ঞপ্তি",
+  "job.viewSourceListing": "চাকরির সূত্র দেখুন",
   "job.saveJob": "চাকরি সংরক্ষণ করুন",
   "job.reparsePdf": "PDF আবার পড়ুন",
   "job.reparseSuccess": "আবার পড়া সম্পন্ন",
@@ -111,9 +112,9 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "dash.jobsSaved": "{count}টি চাকরি সংরক্ষিত/আপডেট",
   "dash.removedFromSaved": "সংরক্ষিত থেকে সরানো",
 
-  "jobs.title": "সরকারি চাকরি দেখুন",
+  "jobs.title": "চাকরি দেখুন",
   "jobs.subtitle":
-    "Teletalk Alljobs থেকে সংগৃহীত সব বিজ্ঞপ্তি। যোগ্যতা অনুযায়ী ফিল্টার করুন, সংরক্ষণ করুন ও অফিসিয়াল PDF এক ক্লিকে খুলুন।",
+    "Teletalk Alljobs-এর বর্তমান পদ, বিশ্ববিদ্যালয় ও ব্যাংকের নির্বাচিত বিজ্ঞপ্তি এবং CircularBD-তে পাওয়া বেসরকারি চাকরির সূত্র দেখুন। তালিকাটি এখনো বাড়ছে; তৃতীয় পক্ষের সূত্রে পাওয়া চাকরিতে আবেদনের আগে নিয়োগকর্তার বিজ্ঞপ্তি যাচাই করুন।",
   "jobs.searchPlaceholder": "শিরোনাম বা সংস্থা দিয়ে খুঁজুন...",
   "jobs.sort.deadline": "শেষ তারিখ (আগে)",
   "jobs.sort.score": "ম্যাচ স্কোর (বেশি)",

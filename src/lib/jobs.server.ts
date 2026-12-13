@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Database } from "@/integrations/supabase/types";
 import {
   TELETALK_API_BASE,
   fetchTeletalkJobDetail,
@@ -9,6 +10,10 @@ import {
   type TeletalkDetail,
   type TeletalkListJob,
 } from "./source-adapters/teletalk";
+import {
+  getSupplementalOfficialJob,
+  listSupplementalOfficialJobs,
+} from "./source-adapters/supplemental-official";
 
 const SITE_BASE = "https://alljobs.teletalk.com.bd";
 const MAX_PDF_ENRICHMENTS_PER_RUN = 20;
@@ -16,6 +21,12 @@ const QUICK_DEFAULT_LIMIT = 8;
 const QUICK_MAX_LIMIT = 30;
 const TELETALK_PAGE_SIZE = 20;
 const FULL_CRAWL_MAX_PAGES = 100;
+const LIVE_PREVIEW_PAGE_BATCH_SIZE = 4;
+const LIVE_PREVIEW_CACHE_MS = 5 * 60 * 1000;
+type JobRow = Database["public"]["Tables"]["jobs"]["Row"];
+
+let livePreviewCache: { expiresAt: number; jobs: ReturnType<typeof toPreviewJob>[] } | null = null;
+let livePreviewPending: Promise<ReturnType<typeof toPreviewJob>[]> | null = null;
 
 export function isPublicDatabaseConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -88,8 +99,35 @@ function toPreviewJob(job: TeletalkListJob | TeletalkDetail, detail?: TeletalkDe
   };
 }
 
-async function listLiveTeletalkPreviewJobs() {
-  const { govtJobs } = await fetchTeletalkJobList(1, 24);
+async function fetchLiveTeletalkPreviewJobs() {
+  const firstPage = await fetchTeletalkJobList(1, TELETALK_PAGE_SIZE);
+  const pageCount = Math.min(
+    FULL_CRAWL_MAX_PAGES,
+    Math.ceil(firstPage.count / TELETALK_PAGE_SIZE),
+  );
+  const allJobs = [...firstPage.govtJobs];
+
+  for (
+    let firstPageInBatch = 2;
+    firstPageInBatch <= pageCount;
+    firstPageInBatch += LIVE_PREVIEW_PAGE_BATCH_SIZE
+  ) {
+    const pageNumbers = Array.from(
+      { length: Math.min(LIVE_PREVIEW_PAGE_BATCH_SIZE, pageCount - firstPageInBatch + 1) },
+      (_, index) => firstPageInBatch + index,
+    );
+    const pages = await Promise.all(
+      pageNumbers.map((page) => fetchTeletalkJobList(page, TELETALK_PAGE_SIZE)),
+    );
+    allJobs.push(...pages.flatMap((page) => page.govtJobs));
+  }
+
+  const seenIds = new Set<number>();
+  const govtJobs = allJobs.filter((job) => {
+    if (seenIds.has(job.id)) return false;
+    seenIds.add(job.id);
+    return true;
+  });
   const today = new Date().toISOString().slice(0, 10);
   return govtJobs
     .filter((job) => !job.deadline_date || toIsoDate(job.deadline_date)! >= today)
@@ -97,6 +135,33 @@ async function listLiveTeletalkPreviewJobs() {
       String(left.deadline_date ?? "9999").localeCompare(String(right.deadline_date ?? "9999")),
     )
     .map((job) => toPreviewJob(job));
+}
+
+async function listLiveTeletalkPreviewJobs() {
+  const now = Date.now();
+  if (livePreviewCache && livePreviewCache.expiresAt > now) return livePreviewCache.jobs;
+  if (!livePreviewPending) livePreviewPending = fetchLiveTeletalkPreviewJobs();
+
+  const request = livePreviewPending;
+  try {
+    const jobs = await request;
+    livePreviewCache = { jobs, expiresAt: Date.now() + LIVE_PREVIEW_CACHE_MS };
+    return jobs;
+  } finally {
+    if (livePreviewPending === request) livePreviewPending = null;
+  }
+}
+
+function mergeSupplementalOfficialJobs(jobs: JobRow[]): JobRow[] {
+  const seen = new Set(jobs.map((job) => job.external_job_id ?? job.id));
+  const supplemental = listSupplementalOfficialJobs().filter(
+    (job) => !job.external_job_id || !seen.has(job.external_job_id),
+  );
+  return [...jobs, ...supplemental].sort((left, right) => {
+    const leftDeadline = left.deadline ?? "9999-12-31";
+    const rightDeadline = right.deadline ?? "9999-12-31";
+    return leftDeadline.localeCompare(rightDeadline);
+  });
 }
 
 async function getLiveTeletalkPreviewJob(id: string) {
@@ -181,7 +246,7 @@ type MistralRequestContext = {
 export async function listJobsFromDb() {
   if (!isPublicDatabaseConfigured()) {
     return {
-      jobs: await listLiveTeletalkPreviewJobs(),
+      jobs: mergeSupplementalOfficialJobs(await listLiveTeletalkPreviewJobs()),
       sourceStatus: "live_preview" as const,
     };
   }
@@ -194,10 +259,15 @@ export async function listJobsFromDb() {
     .order("deadline", { ascending: true, nullsFirst: false })
     .limit(500);
   if (error) throw new Error(error.message);
-  return { jobs: data ?? [], sourceStatus: "database" as const };
+  return {
+    jobs: mergeSupplementalOfficialJobs(data ?? []),
+    sourceStatus: "database" as const,
+  };
 }
 
 export async function getJobFromDb(id: string) {
+  const supplemental = getSupplementalOfficialJob(id);
+  if (supplemental) return { job: supplemental };
   if (!isPublicDatabaseConfigured()) {
     return { job: await getLiveTeletalkPreviewJob(id) };
   }

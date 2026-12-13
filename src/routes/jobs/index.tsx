@@ -198,8 +198,10 @@ function JobsBrowser() {
 
       {sourceStatus === "live_preview" && (
         <div className="rounded-lg border border-primary/20 bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">
-          Live official Teletalk listings are shown in read-only preview mode. Sign-in, saved jobs,
-          and profile matching become available after Supabase is configured.
+          Live Teletalk positions, selected university and bank circulars, and private-sector leads
+          discovered through CircularBD are shown in read-only preview mode. The source list is
+          still growing; confirm third-party listings with the employer before applying.
+          Sign-in, saved jobs, and profile matching become available after Supabase is configured.
         </div>
       )}
 
