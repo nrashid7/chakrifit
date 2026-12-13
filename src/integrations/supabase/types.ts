@@ -14,6 +14,147 @@ export type Database = {
   }
   public: {
     Tables: {
+      application_entitlements: {
+        Row: {
+          status: string
+          updated_at: string
+          user_id: string
+          valid_until: string | null
+        }
+        Insert: {
+          status?: string
+          updated_at?: string
+          user_id: string
+          valid_until?: string | null
+        }
+        Update: {
+          status?: string
+          updated_at?: string
+          user_id?: string
+          valid_until?: string | null
+        }
+        Relationships: []
+      }
+      application_events: {
+        Row: {
+          application_id: string
+          created_at: string
+          details: Json
+          event_type: string
+          id: string
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          details?: Json
+          event_type: string
+          id?: string
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          details?: Json
+          event_type?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_events_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      applications: {
+        Row: {
+          applicant_copy_path: string | null
+          created_at: string
+          credentials_ciphertext: string | null
+          external_user_id: string | null
+          fee_amount_paisa: number | null
+          gateway_correlation_id: string
+          id: string
+          job_id: string
+          operations_note: string | null
+          payment_status: string
+          post_code: string | null
+          profile_snapshot: Json
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          applicant_copy_path?: string | null
+          created_at?: string
+          credentials_ciphertext?: string | null
+          external_user_id?: string | null
+          fee_amount_paisa?: number | null
+          gateway_correlation_id?: string
+          id?: string
+          job_id: string
+          operations_note?: string | null
+          payment_status?: string
+          post_code?: string | null
+          profile_snapshot?: Json
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          applicant_copy_path?: string | null
+          created_at?: string
+          credentials_ciphertext?: string | null
+          external_user_id?: string | null
+          fee_amount_paisa?: number | null
+          gateway_correlation_id?: string
+          id?: string
+          job_id?: string
+          operations_note?: string | null
+          payment_status?: string
+          post_code?: string | null
+          profile_snapshot?: Json
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "applications_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_parse_requests: {
+        Row: {
+          job_id: string
+          requested_at: string
+          requested_by: string
+        }
+        Insert: {
+          job_id: string
+          requested_at?: string
+          requested_by: string
+        }
+        Update: {
+          job_id?: string
+          requested_at?: string
+          requested_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_parse_requests_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: true
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crawl_runs: {
         Row: {
           attempted: number
@@ -312,7 +453,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      claim_job_parse_request: {
+        Args: { p_job_id: string; p_user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

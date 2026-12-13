@@ -67,16 +67,18 @@ The resolved official PDF URL is saved to `jobs.circular_url`,
 
 The Teletalk API provides listing metadata, while education, experience, quota,
 fee, and salary details often live inside the official advertisement PDF. When
-`MISTRAL_API_KEY` is configured, ChakriFit:
+`MISTRAL_API_KEY` is configured in Vercel and the Supabase Edge Function,
+ChakriFit:
 
 1. Sends the official PDF URL to Mistral OCR (`mistral-ocr-latest`).
-2. Combines the returned page markdown.
-3. Sends the markdown to Mistral Small (`mistral-small-latest`) with JSON
+2. Combines page markdown from the document.
+3. Sends up to 50,000 characters of markdown to Mistral Medium
+   (`mistral-medium-latest`, configurable with `MISTRAL_EXTRACTION_MODEL`) with JSON
    response mode.
 4. Saves normalized requirements into the existing `jobs` table.
 
 Extraction is post-specific. Teletalk circular PDFs can contain multiple posts,
-so the Mistral Small prompt includes the Teletalk job title, organization,
+so the Mistral Medium prompt includes the Teletalk job title, organization,
 advertisement number, vacancy, and deadline. The parser is instructed to find
 the exact post section or row and not merge requirements from other posts in
 the same PDF. If the exact post cannot be found, the parser returns
@@ -128,7 +130,10 @@ columns are required for these detailed fields.
   fields are missing.
 - `unknown` when no PDF exists, OCR fails, or extraction returns no useful data.
 
-The UI labels unknown fields as `Not parsed yet - verify official circular`.
+The job page offers authenticated users a re-parse action for unknown or partial
+requirements. A database claim limits re-parsing to once per job per hour.
+Unknown fields are labelled clearly, and users can request extraction from the
+official circular.
 
 ## Cost Controls
 
@@ -137,23 +142,25 @@ The UI labels unknown fields as `Not parsed yet - verify official circular`.
 - Every crawl enriches at most 20 PDFs via Mistral OCR
   (`MAX_PDF_ENRICHMENTS_PER_RUN`), regardless of how many jobs are upserted.
 - Full sync always upserts API rows even when the OCR cap is reached; remaining
-  jobs are saved with `requirements_status = unknown` or `partial`.
+  jobs are saved with `requirements_status = unknown` or `partial`. Untouched
+  circulars are prioritized on later runs so failures cannot starve the backlog.
 - Existing rows are not re-parsed when the same `circular_pdf_url` already has
   `requirements_status = parsed` and high post-match confidence.
 - OCR calls run sequentially with a one second delay between PDFs.
 - A failed OCR parse does not block saving the API-only job row.
 
-## Admin Re-parse
+## User Re-parse
 
-Admins can re-parse a single job from the job detail page. The action uses the
-existing official PDF URL, bypasses the crawler skip rule for that one job, and
-updates only that job's requirements, description, and `parsed_json.llm`.
-Normal users cannot see the button, and direct server calls are rejected unless
-the authenticated user's email matches `ADMIN_EMAIL`.
+Authenticated users can re-parse a single unparsed or partially parsed job from
+the job detail page. A database-backed one-hour claim prevents duplicate OCR
+requests for the same job. Run migration
+`20261213092321_rate_limit_job_reparse.sql` before deploying the app.
 
-## Required Secrets
+## Required Environment Variables
 
-- `MISTRAL_API_KEY`: server-only secret for OCR and Mistral Small extraction.
+- `MISTRAL_API_KEY`: server-only key for OCR and structured extraction.
+- `MISTRAL_EXTRACTION_MODEL`: optional Mistral model override; defaults to
+  `mistral-medium-latest`.
 - `ADMIN_EMAIL`: controls who can trigger the in-app crawler.
 - `CRON_SECRET`: protects the scheduled Supabase Edge Function.
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only key for crawler upserts.

@@ -18,6 +18,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { useT } from "@/i18n";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { amIAdmin } from "@/lib/jobs.functions";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
@@ -31,6 +34,8 @@ function AuthedLayout() {
   const navigate = useNavigate();
   const t = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const adminFn = useServerFn(amIAdmin);
+  const admin = useQuery({ queryKey: ["is-admin"], queryFn: () => adminFn() });
   async function signOut() {
     await supabase.auth.signOut();
     navigate({ to: "/", replace: true });
@@ -69,6 +74,22 @@ function AuthedLayout() {
                 <span className="hidden sm:inline">{t("nav.saved")}</span>
               </Button>
             </Link>
+            <Link to="/applications">
+              <Button variant={pathname === "/applications" ? "secondary" : "ghost"} size="sm">
+                <BriefcaseBusiness className="h-4 w-4" />
+                <span className="hidden sm:inline">Applications</span>
+              </Button>
+            </Link>
+            {admin.data?.isAdmin && (
+              <Link to="/admin-applications">
+                <Button
+                  variant={pathname === "/admin-applications" ? "secondary" : "ghost"}
+                  size="sm"
+                >
+                  Application ops
+                </Button>
+              </Link>
+            )}
             <Link to="/settings">
               <Button
                 variant={pathname === "/settings" ? "secondary" : "ghost"}

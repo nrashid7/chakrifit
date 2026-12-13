@@ -40,8 +40,9 @@ export const en = {
   "req.note.parsed": "Requirements parsed from the official circular.",
   "req.note.partial":
     "Some requirements were parsed. Please verify the official circular before applying.",
-  "req.note.unknown": "ChakriFit could not parse this circular yet. Please verify manually.",
-  "req.unknownLabel": "Not parsed yet — verify official circular",
+  "req.note.unknown":
+    "This circular has not been parsed yet. You can ask ChakriFit to read it, then verify the result against the official circular.",
+  "req.unknownLabel": "Not parsed yet — read the official circular",
 
   // Job detail sections
   "job.ageRequirement": "Age requirement",
@@ -55,8 +56,10 @@ export const en = {
   "job.circularSummary": "Circular Summary",
   "job.officialCircular": "Official circular",
   "job.saveJob": "Save job",
-  "job.reparsePdf": "Re-parse PDF",
+  "job.reparsePdf": "Read circular details",
   "job.reparseSuccess": "Re-parsed successfully",
+  "job.reparsePartial":
+    "Some details were found; verify the official circular for full requirements.",
   "job.yearsMin": "{min} to {max} years",
   "job.yearsMinimum": "{years} year(s) minimum",
   "job.anyAge": "Any",
