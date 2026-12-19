@@ -57,17 +57,17 @@ Server-only values:
 
 Free extraction defaults:
 
-| Variable                      | Default    | Purpose                                                                       |
-| ----------------------------- | ---------- | ----------------------------------------------------------------------------- |
-| `RESUME_PARSER_PROVIDER`      | `rules`    | Built-in resume parser. No external model or API key is required.             |
-| `EXTRACTION_PROVIDER`         | `rules`    | Built-in circular parser. No external model or API key is required.           |
-| `FIRECRAWL_API_KEY`           | unset      | Optional fallback for scanned PDFs. Firecrawl parses PDFs and can OCR them.   |
-| `FIRECRAWL_MAX_PDF_PAGES`     | `8`        | Caps Firecrawl PDF pages per circular to control free-plan usage.             |
-| `PDF_TEXT_MAX_BYTES`          | `15728640` | Caps direct official PDF downloads handled by PDF.js.                         |
-| `PDF_TEXT_MAX_PAGES`          | `30`       | Caps pages read by PDF.js.                                                    |
-| `PDF_TEXT_FETCH_TIMEOUT_MS`   | `60000`    | Timeout for direct Teletalk PDF downloads before optional Firecrawl fallback. |
-| `MAX_PDF_ENRICHMENTS_PER_RUN` | `8`        | Caps PDF enrichment attempts per crawler run.                                 |
-| `CRAWL_ENRICHMENT_BUDGET_MS`  | `180000`   | Stops new PDF work after the budget so remaining API rows still save.         |
+| Variable                      | Default    | Purpose                                                                                                                            |
+| ----------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `RESUME_PARSER_PROVIDER`      | `rules`    | Built-in resume parser. No external model or API key is required.                                                                  |
+| `EXTRACTION_PROVIDER`         | `rules`    | Built-in circular parser. No external model or API key is required.                                                                |
+| `FIRECRAWL_API_KEY`           | unset      | Optional fallback for scanned PDFs. Firecrawl parses PDFs and can OCR them.                                                        |
+| `FIRECRAWL_MAX_PDF_PAGES`     | `8`        | Caps Firecrawl PDF pages per circular to control free-plan usage.                                                                  |
+| `PDF_TEXT_MAX_BYTES`          | `15728640` | Caps direct official PDF downloads handled by PDF.js.                                                                              |
+| `PDF_TEXT_MAX_PAGES`          | `30`       | Caps pages read by PDF.js.                                                                                                         |
+| `PDF_TEXT_FETCH_TIMEOUT_MS`   | `60000`    | Timeout for direct Teletalk PDF downloads before optional Firecrawl fallback.                                                      |
+| `MAX_PDF_ENRICHMENTS_PER_RUN` | `8`        | Caps PDF enrichment attempts per crawler run.                                                                                      |
+| `CRAWL_ENRICHMENT_BUDGET_MS`  | `180000`   | Vercel manual-reparse budget. The Supabase Edge Function uses `120000` to stay inside the Free Plan's 150-second wall-clock limit. |
 
 Paid providers are optional and off by default. Set these only when you
 intentionally want paid resources:
@@ -147,7 +147,8 @@ Set these Supabase Edge Function secrets:
 - `FIRECRAWL_API_KEY` (optional; required only for scanned-PDF OCR fallback)
 - `FIRECRAWL_MAX_PDF_PAGES` (optional, defaults to `8`)
 - `MAX_PDF_ENRICHMENTS_PER_RUN` (optional, defaults to `8`)
-- `CRAWL_ENRICHMENT_BUDGET_MS` (optional, defaults to `220000`)
+- `CRAWL_ENRICHMENT_BUDGET_MS` (optional, defaults to `120000`; keep at or
+  below `120000` on the Free Plan)
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `CRON_SECRET`
@@ -165,7 +166,7 @@ Schedule it from the Supabase SQL editor:
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pg_cron;
-CREATE EXTENSION IF NOT EXISTS pg_net;
+CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
 SELECT cron.schedule(
   'chakrifit-crawl-daily',
@@ -178,7 +179,8 @@ SELECT cron.schedule(
       'Authorization', 'Bearer <SUPABASE_ANON_KEY>',
       'x-cron-secret', '<CRON_SECRET>'
     ),
-    body := jsonb_build_object('limit', 20)
+    body := jsonb_build_object('limit', 20),
+    timeout_milliseconds := 140000
   );
   $$
 );

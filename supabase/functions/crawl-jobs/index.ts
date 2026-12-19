@@ -19,7 +19,7 @@ const MAX_PDF_ENRICHMENTS_PER_RUN = Math.min(
 );
 const CRAWL_ENRICHMENT_BUDGET_MS = Math.min(
   600_000,
-  Math.max(30_000, Number(Deno.env.get("CRAWL_ENRICHMENT_BUDGET_MS")) || 220_000),
+  Math.max(30_000, Number(Deno.env.get("CRAWL_ENRICHMENT_BUDGET_MS")) || 120_000),
 );
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -202,10 +202,11 @@ function selectRelevantCircularText(
 async function parseCircularPdf(
   pdfUrl: string,
   context: Omit<MistralRequestContext, "pdfUrl"> = {},
+  timeoutMs = 120_000,
 ) {
   const extractionProvider = Deno.env.get("EXTRACTION_PROVIDER")?.trim().toLowerCase() || "rules";
   if (extractionProvider === "rules") {
-    return await extractPdfWithFirecrawlAndRules(pdfUrl, context);
+    return await extractPdfWithFirecrawlAndRules(pdfUrl, context, timeoutMs);
   }
 
   if (!MISTRAL_API_KEY) return null;
@@ -423,24 +424,29 @@ async function runCrawl(limit: number) {
       let enrichmentError = null;
       let attemptedOcr = false;
       let status: "parsed" | "partial" | "unknown" = skipOcr ? "parsed" : "unknown";
+      const remainingBudgetMs = CRAWL_ENRICHMENT_BUDGET_MS - (Date.now() - crawlStartedMs);
 
       if (skipOcr) {
         skippedEnrichment += 1;
       } else if (
         pdfUrl &&
         ocrAttempts < Math.min(MAX_PDF_ENRICHMENTS_PER_RUN, limit) &&
-        Date.now() - crawlStartedMs < CRAWL_ENRICHMENT_BUDGET_MS
+        remainingBudgetMs > 15_000
       ) {
         try {
           await delay(500);
           ocrAttempts += 1;
           attemptedOcr = true;
-          parsed = await parseCircularPdf(pdfUrl, {
-            jobId: detail.id,
-            jobTitle: detail.job_title,
-            organization: detail.job_utilities_govtorganization?.name ?? null,
-            advertisementNo: detail.advertisement_no ?? null,
-          });
+          parsed = await parseCircularPdf(
+            pdfUrl,
+            {
+              jobId: detail.id,
+              jobTitle: detail.job_title,
+              organization: detail.job_utilities_govtorganization?.name ?? null,
+              advertisementNo: detail.advertisement_no ?? null,
+            },
+            Math.max(10_000, remainingBudgetMs - 5_000),
+          );
           status = requirementsStatus(parsed);
           if (parsed && status !== "unknown") enriched += 1;
         } catch (e) {

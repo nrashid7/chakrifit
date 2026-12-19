@@ -266,10 +266,15 @@ export function extractCircularWithRules(text: string, context: CircularContext,
   return parsed;
 }
 
-export async function extractPdfWithFirecrawlAndRules(pdfUrl: string, context: CircularContext) {
+export async function extractPdfWithFirecrawlAndRules(
+  pdfUrl: string,
+  context: CircularContext,
+  timeoutMs = 120_000,
+) {
   const key = Deno.env.get("FIRECRAWL_API_KEY")?.trim();
   if (!key) return null;
   const maxPages = Math.min(30, Math.max(1, Number(Deno.env.get("FIRECRAWL_MAX_PDF_PAGES")) || 8));
+  const boundedTimeoutMs = Math.min(120_000, Math.max(10_000, timeoutMs));
   const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
     method: "POST",
     headers: {
@@ -284,7 +289,7 @@ export async function extractPdfWithFirecrawlAndRules(pdfUrl: string, context: C
       onlyMainContent: false,
       maxAge: 604_800_000,
     }),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(boundedTimeoutMs),
   });
   const text = await response.text();
   let body: Record<string, any> = {};
