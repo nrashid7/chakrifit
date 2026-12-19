@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { calculateAgeFromDob } from "@/lib/landmark";
 import {
   getMyProfile,
   parseResumeText,
@@ -56,6 +57,7 @@ function Onboarding() {
   const [resumePath, setResumePath] = useState<string | null>(null);
   const [extractedText, setExtractedText] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
+  const [dob, setDob] = useState("");
   const [age, setAge] = useState<number | "">("");
   const [location, setLocation] = useState("");
   const [skills, setSkills] = useState("");
@@ -65,36 +67,51 @@ function Onboarding() {
   async function handleFile(file: File) {
     setProcessing(true);
     setStep(2);
+    let text: string;
     try {
-      const { extractResumeText } = await import("../../lib/resume-extract");
-      const text = await extractResumeText(file);
-      if (text.length < 50) throw new Error("Couldn't read resume text. Try another file.");
+      const { extractResumeText, resumeStoragePath } = await import("../../lib/resume-extract");
+      text = await extractResumeText(file);
+      if (text.length < 50) {
+        throw new Error("Couldn't read enough resume text. Enter your details manually.");
+      }
       setExtractedText(text);
 
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Not signed in");
-      const path = `${user.id}/${Date.now()}-${file.name}`;
+      const path = resumeStoragePath(user.id, file);
       const { error: upErr } = await supabase.storage
         .from("resumes")
         .upload(path, file, { upsert: true });
       if (upErr) throw new Error(upErr.message);
       setResumePath(path);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to read resume");
+      setEducation((current) => (current.length ? current : [{}]));
+      setStep(3);
+      setProcessing(false);
+      return;
+    }
 
+    try {
       const parsed = (await parseFn({ data: { text } })) as ParsedResumeData;
+      const parsedEducation = parsed.education ?? [];
       setFullName(parsed.full_name ?? "");
-      setAge(parsed.age ?? "");
+      setDob(parsed.dob ?? "");
+      setAge(parsed.age ?? calculateAgeFromDob(parsed.dob) ?? "");
       setLocation(parsed.location ?? "");
       setSkills((parsed.skills ?? []).join(", "));
-      setEducation(parsed.education ?? []);
+      setEducation(parsedEducation.length ? parsedEducation : [{}]);
       setExperience(parsed.experience ?? []);
-      setStep(3);
       toast.success(t("onboard.parsedSuccess"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to parse resume");
-      setStep(1);
+      toast.warning(
+        e instanceof Error ? e.message : "Resume auto-fill failed. Enter your details manually.",
+      );
+      setEducation((current) => (current.length ? current : [{}]));
     } finally {
+      setStep(3);
       setProcessing(false);
     }
   }
@@ -105,7 +122,8 @@ function Onboarding() {
       return saveFn({
         data: {
           full_name: fullName || null,
-          age: age === "" ? null : Number(age),
+          dob: dob || null,
+          age: (dob ? calculateAgeFromDob(dob) : null) ?? (age === "" ? null : Number(age)),
           location: location || null,
           skills: skills
             .split(",")
@@ -134,7 +152,11 @@ function Onboarding() {
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: ["matches"] });
-      toast.success(t("onboard.jobsFound", { count: r.matchCount ?? 0 }));
+      if (r.matchCount == null) {
+        toast.warning(t("onboard.profileSavedNoMatches"));
+      } else {
+        toast.success(t("onboard.jobsFound", { count: r.matchCount }));
+      }
       navigate({ to: "/dashboard" });
     },
     onError: (e: Error) => {
@@ -179,22 +201,36 @@ function Onboarding() {
       <Stepper step={step} t={t} />
 
       {step === 1 && (
-        <label className="block cursor-pointer rounded-xl border-2 border-dashed border-primary/30 bg-card/92 p-10 text-center shadow-sm shadow-primary/5 transition hover:border-primary/50 hover:bg-accent/40">
-          <input
-            type="file"
-            accept=".pdf,.docx,.txt"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleFile(f);
-            }}
-          />
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-            <Upload className="h-7 w-7" />
+        <div className="space-y-3">
+          <label className="block cursor-pointer rounded-xl border-2 border-dashed border-primary/30 bg-card/92 p-10 text-center shadow-sm shadow-primary/5 transition hover:border-primary/50 hover:bg-accent/40">
+            <input
+              type="file"
+              accept=".pdf,.docx,.txt"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+              }}
+            />
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+              <Upload className="h-7 w-7" />
+            </div>
+            <div className="mt-4 text-lg font-semibold">{t("onboard.upload")}</div>
+            <div className="mt-2 text-sm text-muted-foreground">{t("onboard.uploadHint")}</div>
+          </label>
+          <div className="flex justify-center">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setEducation((current) => (current.length ? current : [{}]));
+                setStep(3);
+              }}
+            >
+              {t("onboard.enterManually")}
+            </Button>
           </div>
-          <div className="mt-4 text-lg font-semibold">{t("onboard.upload")}</div>
-          <div className="mt-2 text-sm text-muted-foreground">{t("onboard.uploadHint")}</div>
-        </label>
+        </div>
       )}
 
       {step === 2 && <Processing title={t("onboard.parsing")} body={t("onboard.parsingHint")} />}
@@ -221,9 +257,22 @@ function Onboarding() {
                 <Input value={location} onChange={(e) => setLocation(e.target.value)} />
               </div>
               <div>
+                <Label>{t("onboard.dob")}</Label>
+                <Input
+                  type="date"
+                  value={dob}
+                  onChange={(e) => {
+                    setDob(e.target.value);
+                    setAge(e.target.value ? (calculateAgeFromDob(e.target.value) ?? "") : "");
+                  }}
+                />
+              </div>
+              <div>
                 <Label>{t("onboard.age")}</Label>
                 <Input
                   type="number"
+                  min={14}
+                  max={100}
                   value={age}
                   onChange={(e) => setAge(e.target.value ? Number(e.target.value) : "")}
                 />

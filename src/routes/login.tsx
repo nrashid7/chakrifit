@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { googleOAuthEnabled } from "@/lib/features";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,13 +39,17 @@ function LoginPage() {
   async function handleSignup(e: FormEvent) {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { emailRedirectTo: window.location.origin + "/dashboard" },
     });
     setLoading(false);
     if (error) return toast.error(error.message);
+    if (data.session) {
+      navigate({ to: "/dashboard", replace: true });
+      return;
+    }
     toast.success(t("login.checkEmail"));
   }
 
@@ -59,10 +63,18 @@ function LoginPage() {
   }
 
   async function handleGoogle() {
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/dashboard",
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/dashboard",
+        queryParams: { prompt: "select_account" },
+      },
     });
-    if (result.error) toast.error(result.error.message ?? "Google sign-in failed");
+    if (error) {
+      setLoading(false);
+      toast.error(error.message || "Google sign-in failed");
+    }
   }
 
   return (
@@ -92,7 +104,8 @@ function LoginPage() {
                 <LockKeyhole className="h-4 w-4" /> {t("login.heroRls")}
               </span>
               <span className="flex items-center gap-2">
-                <Mail className="h-4 w-4" /> {t("login.heroEmailGoogle")}
+                <Mail className="h-4 w-4" />{" "}
+                {t(googleOAuthEnabled ? "login.heroEmailGoogle" : "login.heroEmail")}
               </span>
             </div>
           </div>
@@ -134,18 +147,22 @@ function LoginPage() {
               <TabsContent value="login">
                 <form onSubmit={handleLogin} className="mt-4 space-y-3">
                   <div>
-                    <Label>{t("login.email")}</Label>
+                    <Label htmlFor="login-email">{t("login.email")}</Label>
                     <Input
+                      id="login-email"
                       type="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </div>
                   <div>
-                    <Label>{t("login.password")}</Label>
+                    <Label htmlFor="login-password">{t("login.password")}</Label>
                     <Input
+                      id="login-password"
                       type="password"
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -160,22 +177,26 @@ function LoginPage() {
               <TabsContent value="signup">
                 <form onSubmit={handleSignup} className="mt-4 space-y-3">
                   <div>
-                    <Label>{t("login.email")}</Label>
+                    <Label htmlFor="signup-email">{t("login.email")}</Label>
                     <Input
+                      id="signup-email"
                       type="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </div>
                   <div>
-                    <Label>{t("login.password")}</Label>
+                    <Label htmlFor="signup-password">{t("login.password")}</Label>
                     <Input
+                      id="signup-password"
                       type="password"
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
-                      minLength={6}
+                      minLength={8}
                     />
                   </div>
                   <Button type="submit" className="mt-1 w-full" disabled={loading}>
@@ -185,13 +206,22 @@ function LoginPage() {
               </TabsContent>
             </Tabs>
 
-            <div className="my-5 flex items-center gap-2 text-xs text-muted-foreground">
-              <div className="h-px flex-1 bg-border" /> {t("login.or")}{" "}
-              <div className="h-px flex-1 bg-border" />
-            </div>
-            <Button variant="outline" className="w-full bg-background/80" onClick={handleGoogle}>
-              {t("login.continueGoogle")}
-            </Button>
+            {googleOAuthEnabled && (
+              <>
+                <div className="my-5 flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="h-px flex-1 bg-border" /> {t("login.or")}{" "}
+                  <div className="h-px flex-1 bg-border" />
+                </div>
+                <Button
+                  variant="outline"
+                  className="w-full bg-background/80"
+                  onClick={handleGoogle}
+                  disabled={loading}
+                >
+                  {t("login.continueGoogle")}
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </main>

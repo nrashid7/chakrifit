@@ -20,6 +20,9 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Vercel local link
+.vercel
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -34,3 +37,7 @@ dist-ssr
 # Local env
 .env
 .env.local
+.env.*.local
+
+# Supabase CLI linked-project metadata
+supabase/.temp/

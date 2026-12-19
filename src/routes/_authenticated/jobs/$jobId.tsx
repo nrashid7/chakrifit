@@ -2,10 +2,12 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { amIAdmin, getJob } from "@/lib/jobs.functions";
+import { getJob } from "@/lib/jobs.functions";
 import { listMatches } from "@/lib/matches.functions";
 import { reparsePdf } from "@/lib/reparse.functions";
 import { toggleSave, listSaved } from "@/lib/saved.functions";
+import { createApplication, listMyApplications } from "@/lib/applications.functions";
+import { managedApplicationsEnabled } from "@/lib/features";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, Surface } from "@/components/app-ui";
@@ -63,13 +65,30 @@ function JobDetail() {
   const matchesFn = useServerFn(listMatches);
   const savedFn = useServerFn(listSaved);
   const toggleFn = useServerFn(toggleSave);
-  const adminFn = useServerFn(amIAdmin);
   const reparseFn = useServerFn(reparsePdf);
+  const applyFn = useServerFn(createApplication);
+  const applicationsFn = useServerFn(listMyApplications);
 
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => jobFn({ data: { id: jobId } }) });
   const matches = useQuery({ queryKey: ["matches"], queryFn: () => matchesFn() });
   const saved = useQuery({ queryKey: ["saved"], queryFn: () => savedFn() });
-  const admin = useQuery({ queryKey: ["am-i-admin"], queryFn: () => adminFn() });
+  const applications = useQuery({
+    queryKey: ["applications"],
+    queryFn: () => applicationsFn(),
+    enabled: managedApplicationsEnabled,
+  });
+  const apply = useMutation({
+    mutationFn: () => applyFn({ data: { jobId } }),
+    onSuccess: ({ alreadyExists }) => {
+      toast.success(
+        alreadyExists
+          ? "This job is already in your applications."
+          : "Application request sent to ChakriFit.",
+      );
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const reparse = useMutation({
     mutationFn: () => reparseFn({ data: { jobId } }),
@@ -99,6 +118,9 @@ function JobDetail() {
       }
     | undefined;
   const isSaved = !!saved.data?.saved?.find((s: { job_id: string }) => s.job_id === jobId);
+  const existingApplication = applications.data?.applications?.find(
+    (application: { job_id: string }) => application.job_id === jobId,
+  );
 
   const requiredDegrees = j.education_requirements?.required_degrees ?? [];
   const requiredSubjects = j.education_requirements?.required_subjects ?? [];
@@ -195,6 +217,20 @@ function JobDetail() {
           </div>
         </div>
         <div className="mt-5 flex flex-col gap-2 border-t pt-5 sm:flex-row sm:flex-wrap">
+          {managedApplicationsEnabled && existingApplication ? (
+            <Link to="/applications">
+              <Button className="w-full sm:w-auto">View application status</Button>
+            </Link>
+          ) : managedApplicationsEnabled ? (
+            <Button
+              onClick={() => apply.mutate()}
+              disabled={apply.isPending || applications.isLoading}
+              className="w-full sm:w-auto"
+            >
+              {apply.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Apply with ChakriFit
+            </Button>
+          ) : null}
           {j.circular_url && (
             <a href={j.circular_url} target="_blank" rel="noreferrer">
               <Button className="w-full sm:w-auto">
@@ -206,7 +242,7 @@ function JobDetail() {
             {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <BookmarkPlus className="h-4 w-4" />}
             {isSaved ? t("common.saved") : t("job.saveJob")}
           </Button>
-          {admin.data?.isAdmin && (
+          {requirementsStatus !== "parsed" && j.circular_url && (
             <Button
               variant="outline"
               onClick={() => reparse.mutate()}

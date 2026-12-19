@@ -63,55 +63,51 @@ The resolved official PDF URL is saved to `jobs.circular_url`,
 `jobs.source_url` when no better application URL exists, and
 `parsed_json.circular_pdf_url`.
 
-## Mistral OCR Enrichment
+## PDF Text And Requirement Extraction
 
 The Teletalk API provides listing metadata, while education, experience, quota,
-fee, and salary details often live inside the official advertisement PDF. When
-`MISTRAL_API_KEY` is configured, ChakriFit:
+fee, and salary details often live inside the official advertisement PDF.
 
-1. Sends the official PDF URL to Mistral OCR (`mistral-ocr-latest`).
-2. Combines the returned page markdown.
-3. Sends the markdown to Mistral Small (`mistral-small-latest`) with JSON
-   response mode.
-4. Saves normalized requirements into the existing `jobs` table.
+The free default path is:
 
-Extraction is post-specific. Teletalk circular PDFs can contain multiple posts,
-so the Mistral Small prompt includes the Teletalk job title, organization,
-advertisement number, vacancy, and deadline. The parser is instructed to find
-the exact post section or row and not merge requirements from other posts in
-the same PDF. If the exact post cannot be found, the parser returns
-`requirements_status = partial` with notes.
+1. Fetch the official Teletalk PDF directly.
+2. Use PDF.js to extract embedded text from digital PDFs without an API call.
+3. If PDF.js returns too little text and `FIRECRAWL_API_KEY` is configured,
+   send the PDF URL to Firecrawl's v2 scrape endpoint with PDF parsing and a
+   capped page count.
+4. Select up to 50,000 characters, preferring a window around the target post
+   title while keeping the circular header.
+5. Extract fields with ChakriFit's built-in TypeScript rules.
+6. Save normalized requirements into the existing `jobs` table.
 
-The OCR request uses Mistral's document URL schema:
+Firecrawl is optional and is used only for scanned or otherwise unreadable
+PDFs. If no free text source is available, the Teletalk API row is still saved
+with `requirements_status = unknown`.
 
-```json
-{
-  "model": "mistral-ocr-latest",
-  "document": {
-    "type": "document_url",
-    "document_url": "https://alljobs.teletalk.com.bd/media/..."
-  }
-}
-```
+Extraction is post-specific. Built-in rules look for the exact Teletalk job
+title and avoid merging requirements from other posts where possible. If the
+exact post cannot be confirmed, the result is marked `partial` with notes.
 
-Firecrawl is no longer required.
+Optional paid paths for Landmark and Mistral remain in the codebase but are not
+used unless `RESUME_PARSER_PROVIDER` or `EXTRACTION_PROVIDER` explicitly selects
+them.
 
 ## Mapping To `jobs`
 
-| `jobs` column             | Source                                                            |
-| ------------------------- | ----------------------------------------------------------------- |
-| `external_job_id`         | `teletalk:{detail.id}`                                            |
-| `title`                   | Teletalk detail `job_title`                                       |
-| `organization`            | Teletalk organization name                                        |
-| `description`             | Advertisement number, vacancy, quota, fee, and parse notes        |
-| `deadline`                | Teletalk detail `deadline_date`                                   |
-| `salary`                  | Mistral `salary_scale` when available                             |
-| `age_limit`               | Teletalk age first, Mistral age as fallback                       |
-| `education_requirements`  | Mistral `required_degrees` and `required_subjects`                |
-| `experience_requirements` | Mistral `min_experience_years` and `preferred_skills`             |
-| `circular_url`            | Resolved official Teletalk PDF URL                                |
-| `source_url`              | Teletalk application site, job source, or PDF URL                 |
-| `parsed_json`             | Teletalk API payload, Mistral result, status, method, and PDF URL |
+| `jobs` column             | Source                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `external_job_id`         | `teletalk:{detail.id}`                                                                        |
+| `title`                   | Teletalk detail `job_title`                                                                   |
+| `organization`            | Teletalk organization name                                                                    |
+| `description`             | Advertisement number, vacancy, quota, fee, and parse notes                                    |
+| `deadline`                | Teletalk detail `deadline_date`                                                               |
+| `salary`                  | Extracted `salary_scale` when available                                                       |
+| `age_limit`               | Teletalk age first, extracted age as fallback                                                 |
+| `education_requirements`  | Extracted `required_degrees` and `required_subjects`                                          |
+| `experience_requirements` | Extracted `min_experience_years` and `preferred_skills`                                       |
+| `circular_url`            | Resolved official Teletalk PDF URL                                                            |
+| `source_url`              | Teletalk application site, job source, or PDF URL                                             |
+| `parsed_json`             | Teletalk API payload, extraction result, provider audit metadata, status, method, and PDF URL |
 
 Expanded extraction fields, including GPA/class requirements, education notes,
 grade, age cutoff/relaxation, quota and district restrictions, application
@@ -123,37 +119,52 @@ columns are required for these detailed fields.
 
 `parsed_json.requirements_status` is:
 
-- `parsed` when Mistral extracts meaningful education, age, or experience data.
-- `partial` when Mistral extracts useful supporting data but key requirement
+- `parsed` when extraction finds meaningful education, age, or experience data.
+- `partial` when extraction finds useful supporting data but key requirement
   fields are missing.
-- `unknown` when no PDF exists, OCR fails, or extraction returns no useful data.
+- `unknown` when no PDF exists, no text source is available, or extraction
+  returns no useful data.
 
-The UI labels unknown fields as `Not parsed yet - verify official circular`.
+The job page offers authenticated users a re-parse action for unknown or partial
+requirements. A database claim limits re-parsing to once per job per hour.
+Unknown fields are labelled clearly, and users can request extraction from the
+official circular.
 
 ## Cost Controls
 
 - Quick crawl processes up to 30 jobs for testing; full sync paginates all
   active Teletalk listings (up to 100 pages).
-- Every crawl enriches at most 20 PDFs via Mistral OCR
-  (`MAX_PDF_ENRICHMENTS_PER_RUN`), regardless of how many jobs are upserted.
-- Full sync always upserts API rows even when the OCR cap is reached; remaining
+- Every crawl enriches at most `MAX_PDF_ENRICHMENTS_PER_RUN` PDFs (8 by default),
+  regardless of how many jobs are upserted.
+- Full sync always upserts API rows even when the enrichment cap is reached; remaining
   jobs are saved with `requirements_status = unknown` or `partial`.
 - Existing rows are not re-parsed when the same `circular_pdf_url` already has
   `requirements_status = parsed` and high post-match confidence.
-- OCR calls run sequentially with a one second delay between PDFs.
-- A failed OCR parse does not block saving the API-only job row.
+- PDF processing is sequential with a short delay between files.
+- Direct PDF.js extraction costs no API credits.
+- Firecrawl PDF parsing is capped by `FIRECRAWL_MAX_PDF_PAGES` and is used only
+  when direct text extraction fails.
+- New PDF enrichment stops after `CRAWL_ENRICHMENT_BUDGET_MS`; remaining rows
+  from the current page still save with their Teletalk metadata.
+- A failed parse does not block saving the API-only job row.
 
-## Admin Re-parse
+## User Re-parse
 
-Admins can re-parse a single job from the job detail page. The action uses the
-existing official PDF URL, bypasses the crawler skip rule for that one job, and
-updates only that job's requirements, description, and `parsed_json.llm`.
-Normal users cannot see the button, and direct server calls are rejected unless
-the authenticated user's email matches `ADMIN_EMAIL`.
+Authenticated users can re-parse a single unparsed or partially parsed job from
+the job detail page. A database-backed one-hour claim prevents duplicate OCR
+requests for the same job. Run migration
+`20261213000000_rate_limit_job_reparse.sql` before deploying the app.
 
-## Required Secrets
+## Required Configuration
 
-- `MISTRAL_API_KEY`: server-only secret for OCR and Mistral Small extraction.
+- `EXTRACTION_PROVIDER`: defaults to `rules`.
+- `FIRECRAWL_API_KEY`: optional scanned-PDF fallback.
+- `FIRECRAWL_MAX_PDF_PAGES`: optional Firecrawl page cap; defaults to 8.
+- `MAX_PDF_ENRICHMENTS_PER_RUN`: optional per-run cap; defaults to 8.
+- `CRAWL_ENRICHMENT_BUDGET_MS`: optional time budget for new PDF enrichment.
+- `PDF_TEXT_MAX_BYTES`: optional direct-download cap; defaults to 15 MiB.
+- `PDF_TEXT_MAX_PAGES`: optional PDF.js page cap; defaults to 30.
+- `PDF_TEXT_FETCH_TIMEOUT_MS`: optional PDF fetch timeout; defaults to 60000.
 - `ADMIN_EMAIL`: controls who can trigger the in-app crawler.
 - `CRON_SECRET`: protects the scheduled Supabase Edge Function.
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only key for crawler upserts.

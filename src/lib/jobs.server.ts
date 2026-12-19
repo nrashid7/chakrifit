@@ -1,13 +1,37 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  asRecord,
+  enrichmentMethod,
+  normalizeParsedPdf,
+  numberOrNull,
+  requirementsStatus,
+  stringArray,
+  stringOrNull,
+  type ExtractionAudit,
+  type ParsedPdfRequirements,
+  type RequirementsStatus,
+} from "./circular-requirements";
+import { extractCircularRequirementsDeterministically } from "./circular-rules";
+import { extractPdfTextWithFirecrawl } from "./firecrawl.server";
+import { extractJobRequirementsWithLandmark } from "./landmark.server";
+import { extractEmbeddedPdfText } from "./pdf-text.server";
+
+export { asRecord, enrichmentMethod, numberOrNull, requirementsStatus, stringArray, stringOrNull };
+export type { ParsedPdfRequirements, RequirementsStatus };
 
 const API_BASE = "https://alljobs.teletalk.com.bd/api/v1";
 const MEDIA_BASE = "https://alljobs.teletalk.com.bd/media";
 const SITE_BASE = "https://alljobs.teletalk.com.bd";
+const DEFAULT_PDF_ENRICHMENTS_PER_RUN = 8;
 const MAX_PDF_ENRICHMENTS_PER_RUN = 20;
 const QUICK_DEFAULT_LIMIT = 8;
 const QUICK_MAX_LIMIT = 30;
 const TELETALK_PAGE_SIZE = 20;
 const FULL_CRAWL_MAX_PAGES = 100;
+const CRAWL_ENRICHMENT_BUDGET_MS = Math.min(
+  900_000,
+  Math.max(30_000, Number(process.env.CRAWL_ENRICHMENT_BUDGET_MS) || 180_000),
+);
 
 export type CrawlMode = "quick" | "full";
 
@@ -15,41 +39,6 @@ export type CrawlGovernmentJobsOptions = {
   limit?: number;
   mode?: CrawlMode;
   triggeredBy?: string;
-};
-
-export type RequirementsStatus = "parsed" | "partial" | "unknown";
-
-export type ParsedPdfRequirements = {
-  matched_post_title: string | null;
-  post_match_confidence: number | null;
-  required_degrees: string[];
-  required_subjects: string[];
-  minimum_gpa_or_class: string | null;
-  education_notes: string | null;
-  min_experience_years: number | null;
-  experience_notes: string | null;
-  preferred_skills: string[];
-  salary_scale: string | null;
-  grade: string | null;
-  quota_info: string | null;
-  district_restrictions: string | null;
-  gender_restrictions: string | null;
-  min_age: number | null;
-  max_age: number | null;
-  age_cutoff_date: string | null;
-  age_relaxation: string | null;
-  vacancy: string | null;
-  application_fee: string | null;
-  application_start: string | null;
-  application_deadline: string | null;
-  application_url: string | null;
-  selection_process: string | null;
-  documents_required: string[];
-  special_conditions: string[];
-  confidence_score: number | null;
-  requirements_status: RequirementsStatus | null;
-  parse_notes: string | null;
-  ocr_text_excerpt?: string | null;
 };
 
 type CrawlError = { url: string; error: string };
@@ -61,14 +50,6 @@ type ExistingJob = {
   experience_requirements: unknown;
   salary: string | null;
   age_limit: unknown;
-};
-
-type MistralDocumentUrlRequest = {
-  model: "mistral-ocr-latest";
-  document: {
-    type: "document_url";
-    document_url: string;
-  };
 };
 
 type MistralRequestContext = {
@@ -134,12 +115,18 @@ type TeletalkDetail = TeletalkListJob & {
   job_source?: string | null;
 };
 
+const TELETALK_TIMEOUT_MS = 15_000;
+const MISTRAL_TIMEOUT_MS = Number(process.env.MISTRAL_TIMEOUT_MS) || 120_000;
+
 export async function fetchTeletalkJobList(
   page: number,
   limit: number,
 ): Promise<{ govtJobs: TeletalkListJob[]; count: number }> {
   const url = `${API_BASE}/govt-jobs/list?page=${page}&limit=${limit}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const res = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(TELETALK_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`Teletalk list ${res.status}`);
   const json = (await res.json()) as { govtJobs?: TeletalkListJob[]; count?: number };
   return { govtJobs: json.govtJobs ?? [], count: json.count ?? 0 };
@@ -147,7 +134,10 @@ export async function fetchTeletalkJobList(
 
 export async function fetchTeletalkJobDetail(id: string | number): Promise<TeletalkDetail | null> {
   const url = `${API_BASE}/govt-jobs/public-details?id=${id}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const res = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(TELETALK_TIMEOUT_MS),
+  });
   if (!res.ok) return null;
   const json = (await res.json()) as { details?: TeletalkDetail };
   return json.details ?? null;
@@ -156,7 +146,16 @@ export async function fetchTeletalkJobDetail(id: string | number): Promise<Telet
 export function resolveTeletalkMediaUrl(value?: string | null): string | null {
   const trimmed = value?.trim();
   if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      const trustedHost =
+        url.hostname === "alljobs.teletalk.com.bd" || url.hostname.endsWith(".teletalk.com.bd");
+      return url.protocol === "https:" && trustedHost ? url.toString() : null;
+    } catch {
+      return null;
+    }
+  }
 
   const encodedPath = trimmed
     .replace(/^\/+/, "")
@@ -190,65 +189,6 @@ function toIsoDate(value?: string | null): string | null {
   return d.toISOString().slice(0, 10);
 }
 
-export function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-export function stringOrNull(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-export function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-export function stringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-    .map((s) => s.trim());
-}
-
-function normalizeParsedPdf(value: unknown, ocrText: string): ParsedPdfRequirements {
-  const record = asRecord(value);
-  const status = stringOrNull(record.requirements_status);
-  return {
-    matched_post_title: stringOrNull(record.matched_post_title),
-    post_match_confidence: numberOrNull(record.post_match_confidence),
-    required_degrees: stringArray(record.required_degrees),
-    required_subjects: stringArray(record.required_subjects),
-    minimum_gpa_or_class: stringOrNull(record.minimum_gpa_or_class),
-    education_notes: stringOrNull(record.education_notes),
-    min_experience_years: numberOrNull(record.min_experience_years),
-    experience_notes: stringOrNull(record.experience_notes),
-    preferred_skills: stringArray(record.preferred_skills),
-    salary_scale: stringOrNull(record.salary_scale),
-    grade: stringOrNull(record.grade),
-    quota_info: stringOrNull(record.quota_info),
-    district_restrictions: stringOrNull(record.district_restrictions),
-    gender_restrictions: stringOrNull(record.gender_restrictions),
-    min_age: numberOrNull(record.min_age),
-    max_age: numberOrNull(record.max_age),
-    age_cutoff_date: stringOrNull(record.age_cutoff_date),
-    age_relaxation: stringOrNull(record.age_relaxation),
-    vacancy: stringOrNull(record.vacancy),
-    application_fee: stringOrNull(record.application_fee),
-    application_start: stringOrNull(record.application_start),
-    application_deadline: stringOrNull(record.application_deadline),
-    application_url: stringOrNull(record.application_url),
-    selection_process: stringOrNull(record.selection_process),
-    documents_required: stringArray(record.documents_required),
-    special_conditions: stringArray(record.special_conditions),
-    confidence_score: numberOrNull(record.confidence_score),
-    requirements_status:
-      status === "parsed" || status === "partial" || status === "unknown" ? status : null,
-    parse_notes: stringOrNull(record.parse_notes),
-    ocr_text_excerpt: ocrText.slice(0, 1000) || null,
-  };
-}
-
 export function extractJsonObject(text: string): unknown {
   const unfenced = text
     .trim()
@@ -260,61 +200,56 @@ export function extractJsonObject(text: string): unknown {
   return JSON.parse(unfenced.slice(start, end + 1));
 }
 
-async function postMistral(
-  path: string,
-  body: unknown,
-  apiKey: string,
-  context: MistralRequestContext = {},
-) {
-  const res = await fetch(`https://api.mistral.ai/v1/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+async function postMistral(path: string, body: unknown, apiKey: string) {
+  let res: Response;
+  try {
+    res = await fetch(`https://api.mistral.ai/v1/${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(MISTRAL_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
+    throw new Error(
+      isTimeout ? `Mistral ${path} timed out` : `Mistral ${path} could not be reached`,
+    );
+  }
   if (!res.ok) {
     const responseText = await res.text();
-    console.error("[mistral] request failed", {
-      path,
-      status: res.status,
-      responseText,
-      pdfUrl: context.pdfUrl ?? null,
-      jobId: context.jobId ?? null,
-      jobTitle: context.jobTitle ?? null,
-    });
-    throw new Error(`Mistral ${path} ${res.status}: ${responseText}`);
+    throw new Error(`Mistral ${path} ${res.status}: ${responseText.slice(0, 300)}`);
   }
   return res.json();
 }
 
-export async function parsePdfWithMistral(
-  pdfUrl: string,
-  context: Omit<MistralRequestContext, "pdfUrl"> = {},
+export function selectRelevantCircularText(
+  fullText: string,
+  context: Pick<MistralRequestContext, "jobTitle">,
+  maxChars = 50_000,
+): string {
+  if (fullText.length <= maxChars) return fullText;
+  const title = (context.jobTitle ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  const normalizedText = fullText.toLowerCase();
+  const index = title ? normalizedText.indexOf(title) : -1;
+  if (index < 0) return fullText.slice(0, maxChars);
+
+  const headerSize = Math.min(8_000, Math.floor(maxChars / 5));
+  const header = fullText.slice(0, headerSize);
+  const windowSize = maxChars - header.length - 64;
+  const preferredStart = index - Math.floor(windowSize * 0.3);
+  const start = Math.max(0, Math.min(preferredStart, fullText.length - windowSize));
+  return `${header}\n\n--- TARGET POST SECTION ---\n\n${fullText.slice(start, start + windowSize)}`;
+}
+
+async function parseCircularTextWithMistral(
+  extractionText: string,
+  fullText: string,
+  context: Omit<MistralRequestContext, "pdfUrl">,
+  apiKey: string,
 ): Promise<ParsedPdfRequirements | null> {
-  const apiKey = process.env.MISTRAL_API_KEY;
-  if (!apiKey) return null;
-
-  const requestBody: MistralDocumentUrlRequest = {
-    model: "mistral-ocr-latest",
-    document: { type: "document_url", document_url: pdfUrl },
-  };
-
-  const requestContext = { ...context, pdfUrl };
-  const ocrData = (await postMistral("ocr", requestBody, apiKey, requestContext)) as {
-    pages?: Array<{ markdown?: string }>;
-  };
-
-  const fullText =
-    ocrData.pages
-      ?.map((p) => p.markdown)
-      .filter(Boolean)
-      .join("\n\n") ?? "";
-  if (fullText.length < 300) {
-    throw new Error("Mistral OCR returned too little text from the circular PDF");
-  }
-
   const prompt = `You are extracting requirements for ONE specific post only.
 
 Post title: ${context.jobTitle ?? "null"}
@@ -368,59 +303,139 @@ Rules:
 - Do not include markdown.
 - Do not include explanation outside the JSON object.
 
-Circular text:
-${fullText.slice(0, 12000)}`;
+Circular text (search the entire circular for the exact post before extracting):
+${extractionText}`;
 
+  const model = process.env.MISTRAL_EXTRACTION_MODEL || "mistral-medium-latest";
   const chatData = (await postMistral(
     "chat/completions",
     {
-      model: "mistral-small-latest",
+      model,
       response_format: { type: "json_object" },
       messages: [{ role: "user", content: prompt }],
     },
     apiKey,
-    requestContext,
   )) as { choices?: Array<{ message?: { content?: string } }> };
 
   const content = chatData.choices?.[0]?.message?.content ?? "";
   const parsed = extractJsonObject(content);
   if (!parsed) return null;
-  return normalizeParsedPdf(parsed, fullText);
+  const audit: ExtractionAudit = {
+    provider: "mistral",
+    model,
+    model_release: null,
+    request_id: null,
+    models_request_id: null,
+    usage: null,
+  };
+  return normalizeParsedPdf(
+    {
+      ...asRecord(parsed),
+      extraction_provider: "mistral",
+      extraction_audit: audit,
+      text_source: "mistral",
+    },
+    fullText,
+  );
 }
 
-export function requirementsStatus(parsed: ParsedPdfRequirements | null): RequirementsStatus {
-  if (!parsed) return "unknown";
-  const modelStatus = parsed.requirements_status;
-  const hasKeyRequirements =
-    parsed.required_degrees.length > 0 ||
-    parsed.required_subjects.length > 0 ||
-    parsed.min_experience_years != null ||
-    parsed.preferred_skills.length > 0 ||
-    parsed.min_age != null ||
-    parsed.max_age != null;
-  const hasSupportingData =
-    parsed.salary_scale != null ||
-    parsed.grade != null ||
-    parsed.quota_info != null ||
-    parsed.district_restrictions != null ||
-    parsed.gender_restrictions != null ||
-    parsed.vacancy != null ||
-    parsed.application_fee != null ||
-    parsed.application_start != null ||
-    parsed.application_deadline != null ||
-    parsed.selection_process != null ||
-    parsed.documents_required.length > 0 ||
-    parsed.special_conditions.length > 0;
-  const heuristic = hasKeyRequirements ? "parsed" : hasSupportingData ? "partial" : "unknown";
-  const status = modelStatus ?? heuristic;
-  if (
-    status === "parsed" &&
-    parsed.post_match_confidence != null &&
-    parsed.post_match_confidence < 0.5
-  ) {
-    return "partial";
+async function ocrPdfWithMistral(pdfUrl: string, apiKey: string): Promise<string> {
+  const ocrData = (await postMistral(
+    "ocr",
+    {
+      model: "mistral-ocr-latest",
+      document: { type: "document_url", document_url: pdfUrl },
+    },
+    apiKey,
+  )) as {
+    pages?: Array<{ markdown?: string }>;
+  };
+  return (
+    ocrData.pages
+      ?.map((page) => page.markdown)
+      .filter(Boolean)
+      .join("\n\n") ?? ""
+  );
+}
+
+export async function parseCircularPdf(
+  pdfUrl: string,
+  context: Omit<MistralRequestContext, "pdfUrl"> = {},
+): Promise<ParsedPdfRequirements | null> {
+  const extractionProvider = process.env.EXTRACTION_PROVIDER?.trim().toLowerCase() || "rules";
+  const ocrProvider = process.env.OCR_PROVIDER?.trim().toLowerCase();
+  const mistralKey = process.env.MISTRAL_API_KEY?.trim();
+  let fullText = "";
+  let textSource: "pdfjs" | "firecrawl" | "mistral" = "pdfjs";
+  const extractionErrors: string[] = [];
+
+  try {
+    fullText = await extractEmbeddedPdfText(pdfUrl);
+  } catch (error) {
+    extractionErrors.push(error instanceof Error ? error.message : String(error));
   }
-  return status;
+
+  if (fullText.length < 300) {
+    if (!process.env.FIRECRAWL_API_KEY?.trim()) {
+      extractionErrors.push(
+        "Scanned PDF OCR fallback is not configured. Set FIRECRAWL_API_KEY to enable it.",
+      );
+    }
+    try {
+      const firecrawlText = await extractPdfTextWithFirecrawl(pdfUrl);
+      if (firecrawlText) {
+        fullText = firecrawlText;
+        textSource = "firecrawl";
+      }
+    } catch (error) {
+      extractionErrors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  if (
+    fullText.length < 300 &&
+    mistralKey &&
+    (ocrProvider === "mistral" || extractionProvider === "mistral")
+  ) {
+    try {
+      fullText = await ocrPdfWithMistral(pdfUrl, mistralKey);
+      textSource = "mistral";
+    } catch (error) {
+      extractionErrors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  if (fullText.length < 300) {
+    throw new Error(
+      `No usable text could be extracted from the circular PDF${extractionErrors.length ? `: ${extractionErrors.join(" | ")}` : ""}`,
+    );
+  }
+
+  const extractionText = selectRelevantCircularText(fullText, context);
+  if (extractionProvider === "landmark" && process.env.LANDMARK_API_KEY?.trim()) {
+    const parsed = await extractJobRequirementsWithLandmark(extractionText, context);
+    return {
+      ...parsed,
+      text_source: textSource,
+      ocr_text_excerpt: fullText.slice(0, 1000) || null,
+    };
+  }
+
+  if (extractionProvider === "mistral" && mistralKey) {
+    const parsed = await parseCircularTextWithMistral(
+      extractionText,
+      fullText,
+      context,
+      mistralKey,
+    );
+    return parsed ? { ...parsed, text_source: textSource } : null;
+  }
+
+  return {
+    ...extractCircularRequirementsDeterministically(extractionText, context),
+    text_source: textSource,
+    ocr_text_excerpt: fullText.slice(0, 1000) || null,
+  };
 }
 
 function shouldSkipOcr(existing: ExistingJob | undefined, pdfUrl: string | null): boolean {
@@ -554,7 +569,7 @@ async function discoverTeletalkJobs({
 
 /**
  * Crawl government jobs directly from the Teletalk public API and enrich the
- * official Teletalk PDF with Mistral OCR when needed.
+ * official Teletalk PDF with free embedded-text extraction and built-in rules.
  *
  * Inserts a `crawl_runs` row with status='running' up front and updates it
  * after each job so the dashboard can poll live progress. Honors cooperative
@@ -578,9 +593,21 @@ export async function crawlGovernmentJobs(
   const triggeredBy = opts.triggeredBy ?? legacyTriggeredBy;
 
   const startedAt = new Date().toISOString();
+  const crawlStartedMs = Date.now();
   const errorList: CrawlError[] = [];
-  const maxOcr = MAX_PDF_ENRICHMENTS_PER_RUN;
-  const hasMistralKey = !!process.env.MISTRAL_API_KEY;
+  const maxOcr = Math.min(
+    MAX_PDF_ENRICHMENTS_PER_RUN,
+    Math.max(1, Number(process.env.MAX_PDF_ENRICHMENTS_PER_RUN) || DEFAULT_PDF_ENRICHMENTS_PER_RUN),
+  );
+  const extractionProvider = process.env.EXTRACTION_PROVIDER?.trim().toLowerCase() || "rules";
+  const strategyUsed =
+    extractionProvider === "landmark" && process.env.LANDMARK_API_KEY?.trim()
+      ? "teletalk_api_landmark"
+      : extractionProvider === "mistral" && process.env.MISTRAL_API_KEY?.trim()
+        ? "teletalk_api_mistral"
+        : process.env.FIRECRAWL_API_KEY?.trim()
+          ? "teletalk_api_pdfjs_firecrawl_rules"
+          : "teletalk_api_pdfjs_rules";
   let ocrAttempts = 0;
   let enriched = 0;
   let skippedEnrichment = 0;
@@ -627,19 +654,6 @@ export async function crawlGovernmentJobs(
   });
   if (discoveryError) errorList.push(discoveryError);
 
-  console.log("[crawl] Teletalk list response", {
-    mode,
-    pageSize: TELETALK_PAGE_SIZE,
-    discovered: listed.length,
-    totalCount,
-    sample: listed.slice(0, 2).map((job) => ({
-      id: job.id,
-      job_id: job.job_id,
-      job_title: job.job_title,
-      organization: job.job_utilities_govtorganization?.name ?? null,
-    })),
-  });
-
   const { data: existing } = await supabaseAdmin
     .from("jobs")
     .select(
@@ -651,7 +665,18 @@ export async function crawlGovernmentJobs(
       .map((row) => [row.external_job_id as string, row]),
   );
 
-  const candidates = listed;
+  // Process never-attempted circulars before retrying failures. Without this,
+  // the same first 20 broken PDFs could consume every run's OCR allowance.
+  const candidates = [...listed].sort((a, b) => {
+    const state = (job: TeletalkListJob) => {
+      const row = existingByExternalId.get(`teletalk:${job.id}`);
+      const parsedJson = asRecord(row?.parsed_json);
+      if (parsedJson.requirements_status === "parsed") return 3;
+      if (stringOrNull(parsedJson.last_parse_attempt_at)) return 2;
+      return 0;
+    };
+    return state(a) - state(b);
+  });
   const results: { url: string; ok: boolean; error?: string; enriched?: boolean }[] = [];
 
   await updateProgress({
@@ -703,19 +728,21 @@ export async function crawlGovernmentJobs(
       let parsed: ParsedPdfRequirements | null = null;
       let enrichmentError: string | null = null;
       let status: RequirementsStatus = "unknown";
+      let attemptedOcr = false;
 
       if (shouldSkipOcr(existingJob, pdfUrl)) {
         skippedEnrichment += 1;
         status = "parsed";
-      } else if (pdfUrl && !hasMistralKey) {
-        skippedEnrichment += 1;
-        enrichmentError = "MISTRAL_API_KEY is not configured";
-        errorList.push({ url: pdfUrl, error: enrichmentError });
-      } else if (pdfUrl && ocrAttempts < maxOcr) {
+      } else if (
+        pdfUrl &&
+        ocrAttempts < maxOcr &&
+        Date.now() - crawlStartedMs < CRAWL_ENRICHMENT_BUDGET_MS
+      ) {
         try {
-          await delay(1000);
+          await delay(500);
           ocrAttempts += 1;
-          parsed = await parsePdfWithMistral(pdfUrl, {
+          attemptedOcr = true;
+          parsed = await parseCircularPdf(pdfUrl, {
             jobId: detail.id,
             jobTitle: detail.job_title,
             organization: detail.job_utilities_govtorganization?.name ?? null,
@@ -726,7 +753,7 @@ export async function crawlGovernmentJobs(
           status = requirementsStatus(parsed);
           if (parsed && status !== "unknown") enriched += 1;
           if (!parsed || status === "unknown") {
-            enrichmentError = "Mistral OCR did not extract usable requirements";
+            enrichmentError = "Circular extraction did not find usable requirements";
             errorList.push({ url: pdfUrl, error: enrichmentError });
           }
         } catch (error) {
@@ -736,7 +763,9 @@ export async function crawlGovernmentJobs(
       } else {
         skippedEnrichment += pdfUrl ? 1 : 0;
         enrichmentError = pdfUrl
-          ? "Skipped Mistral OCR because the per-run enrichment limit was reached"
+          ? ocrAttempts >= maxOcr
+            ? "Skipped PDF enrichment because the per-run limit was reached"
+            : "Skipped PDF enrichment because the crawl time budget was reached"
           : "No official circular PDF found in Teletalk details";
         errorList.push({ url: pdfUrl ?? fallbackUrl, error: enrichmentError });
       }
@@ -785,10 +814,14 @@ export async function crawlGovernmentJobs(
         ocr_text_excerpt:
           parsed?.ocr_text_excerpt ?? asRecord(existingJob?.parsed_json).ocr_text_excerpt ?? null,
         requirements_status: status,
-        enrichment_method:
-          status === "unknown" ? (enrichmentError ? "failed" : "none") : "mistral_ocr",
+        enrichment_method: shouldSkipOcr(existingJob, pdfUrl)
+          ? (asRecord(existingJob?.parsed_json).enrichment_method ?? "mistral_ocr")
+          : enrichmentMethod(parsed, status),
         enrichment_error: enrichmentError,
-        strategy_used: "teletalk_api_mistral_ocr",
+        last_parse_attempt_at: attemptedOcr
+          ? new Date().toISOString()
+          : (asRecord(existingJob?.parsed_json).last_parse_attempt_at ?? null),
+        strategy_used: strategyUsed,
       };
 
       const { error } = await supabaseAdmin.from("jobs").upsert(
@@ -870,7 +903,7 @@ export async function crawlGovernmentJobs(
           enriched,
           ocr_attempts: ocrAttempts,
           skipped_enrichment: skippedEnrichment,
-          strategy_used: "teletalk_api_mistral_ocr",
+          strategy_used: strategyUsed,
         }),
       },
     ],
@@ -888,7 +921,7 @@ export async function crawlGovernmentJobs(
     enriched,
     ocr_attempts: ocrAttempts,
     skipped_enrichment: skippedEnrichment,
-    strategy_used: "teletalk_api_mistral_ocr",
+    strategy_used: strategyUsed,
     results,
   };
 }

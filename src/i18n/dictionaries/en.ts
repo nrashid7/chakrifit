@@ -40,8 +40,9 @@ export const en = {
   "req.note.parsed": "Requirements parsed from the official circular.",
   "req.note.partial":
     "Some requirements were parsed. Please verify the official circular before applying.",
-  "req.note.unknown": "ChakriFit could not parse this circular yet. Please verify manually.",
-  "req.unknownLabel": "Not parsed yet — verify official circular",
+  "req.note.unknown":
+    "This circular has not been parsed yet. You can ask ChakriFit to read it, then verify the result against the official circular.",
+  "req.unknownLabel": "Not parsed yet — read the official circular",
 
   // Job detail sections
   "job.ageRequirement": "Age requirement",
@@ -55,7 +56,7 @@ export const en = {
   "job.circularSummary": "Circular Summary",
   "job.officialCircular": "Official circular",
   "job.saveJob": "Save job",
-  "job.reparsePdf": "Re-parse PDF",
+  "job.reparsePdf": "Read circular details",
   "job.reparseSuccess": "Re-parsed successfully",
   "job.yearsMin": "{min} to {max} years",
   "job.yearsMinimum": "{years} year(s) minimum",
@@ -178,6 +179,7 @@ export const en = {
   "login.heroTitle": "Sign in to see which circulars actually fit.",
   "login.heroPrivate": "Private profile and resume storage",
   "login.heroRls": "Row-level security for candidate data",
+  "login.heroEmail": "Secure email sign-in",
   "login.heroEmailGoogle": "Email or Google sign-in",
   "login.heroDisclaimer": "Independent from Teletalk or any government body.",
 
@@ -189,8 +191,9 @@ export const en = {
   "onboard.upload": "Upload your resume",
   "onboard.uploadHint":
     "PDF, DOCX, or TXT. English, Bangla, and mixed-language resumes are supported.",
+  "onboard.enterManually": "Enter details manually",
   "onboard.parsing": "Reading and parsing your resume...",
-  "onboard.parsingHint": "This usually takes 5 to 15 seconds.",
+  "onboard.parsingHint": "This can take up to a minute. You can review or edit every field next.",
   "onboard.matching": "Matching your profile to government jobs...",
   "onboard.matchingHint": "Scoring every circular and generating explanations.",
   "onboard.reviewTitle": "Review what we found",
@@ -198,6 +201,7 @@ export const en = {
   "onboard.basicProfile": "Basic profile",
   "onboard.fullName": "Full name",
   "onboard.location": "Location",
+  "onboard.dob": "Date of birth",
   "onboard.age": "Age",
   "onboard.skills": "Skills",
   "onboard.skillsHint": "Skills (comma-separated)",
@@ -219,6 +223,8 @@ export const en = {
   "onboard.findMyJobs": "Find my jobs",
   "onboard.parsedSuccess": "Resume parsed. Review your details below.",
   "onboard.jobsFound": "Found {count} jobs scored against your profile",
+  "onboard.profileSavedNoMatches":
+    "Profile saved, but matches could not be refreshed. Try refreshing them from the dashboard.",
   "onboard.educationError":
     "Add at least one education entry with a degree or subject. Institution or year alone is not enough.",
   "onboard.loadingProfile": "Loading your profile...",
@@ -245,9 +251,10 @@ export const en = {
   "landing.stepUpload": "Upload",
   "landing.stepUploadBody": "PDF, DOCX, or text. Resume text is extracted in the browser first.",
   "landing.stepParse": "Parse",
-  "landing.stepParseBody": "AI structures your degree, subject, age, experience, and skills.",
+  "landing.stepParseBody":
+    "Structured extraction organizes your degree, subject, age, experience, and skills.",
   "landing.stepAct": "Act",
-  "landing.stepActBody": "Save jobs, open the official circular, and track what you applied to.",
+  "landing.stepActBody": "Save jobs, open the official circular, and mark where you applied.",
   "landing.whyBadge": "Why it feels different",
   "landing.whyTitle": "Eligibility explanations, not job-board noise.",
   "landing.whyBody":
@@ -255,7 +262,7 @@ export const en = {
   "landing.featRequirement": "Requirement-aware",
   "landing.featRequirementBody": "Scores age, degree, subject, experience, and preferred skills.",
   "landing.featPlain": "Plain explanations",
-  "landing.featPlainBody": "AI turns structured reasons into concise, readable guidance.",
+  "landing.featPlainBody": "Structured eligibility rules become concise, readable guidance.",
   "landing.featOfficial": "Official-source focused",
   "landing.featOfficialBody": "Circular links stay one click away for final verification.",
   "landing.featPrivate": "Private by default",
@@ -274,18 +281,18 @@ export const en = {
   // FAQ items
   "faq.q1": "Is ChakriFit affiliated with the government or Teletalk?",
   "faq.a1":
-    "No. ChakriFit is independent. We read publicly available circulars and do not submit applications or influence recruitment.",
+    "No. ChakriFit is independent. It helps you evaluate circulars and links to the official Teletalk application page. It cannot influence recruitment.",
   "faq.q2": "What does it cost?",
   "faq.a2":
     "ChakriFit is free during MVP. If paid features are added later, core matching will stay free.",
   "faq.q3": "How accurate is the eligibility score?",
   "faq.a3":
-    "It is a best-effort estimate using rules for age, degree, subject, experience, and skills plus AI parsing. Always verify the official circular before applying.",
+    "It is a best-effort estimate using parsed requirements and rules for age, degree, subject, experience, and skills. Always verify the official circular before applying.",
   "faq.q4": "What happens to my resume?",
   "faq.a4":
     "Your resume is stored privately with row-level security. We extract structured fields for matching, and you can delete the file or your account from Settings.",
   "faq.q5": "Do you support Bangla resumes?",
-  "faq.a5": "Yes. The AI parser handles English, Bangla, and mixed-language resumes.",
+  "faq.a5": "Yes. The resume parser handles English, Bangla, and mixed-language resumes.",
   "faq.q6": "How often is the job list updated?",
   "faq.a6":
     "The crawler is designed to refresh Teletalk circulars daily. Admins can also trigger a manual refresh.",

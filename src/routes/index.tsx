@@ -59,48 +59,59 @@ function Landing() {
                 {t("nav.logIn")}
               </Button>
             </Link>
-            <Link to="/login">
+            <Link to="/login" className="landing-header-cta">
               <Button size="sm">{t("nav.getStarted")}</Button>
             </Link>
           </>
         }
       />
 
-      <main>
-        <section className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:py-14">
-          <div className="max-w-3xl">
-            <Badge variant="secondary" className="gap-2 px-3 py-1">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              {t("landing.heroBadge")}
-            </Badge>
-            <h1 className="mt-6 text-balance font-display text-4xl font-bold leading-[1.03] text-foreground sm:text-5xl lg:text-6xl">
-              {t("landing.heroTitle")}
-            </h1>
-            <p className="mt-5 max-w-2xl text-base leading-8 text-muted-foreground sm:text-lg">
-              {t("landing.heroSubtitle")}
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/login">
-                <Button size="lg" className="w-full sm:w-auto">
-                  <Upload className="h-4 w-4" />
-                  {t("landing.uploadResume")}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <a href="#workflow">
-                <Button size="lg" variant="outline" className="w-full bg-card/80 sm:w-auto">
-                  {t("landing.seeWorkflow")}
-                </Button>
-              </a>
+      <main className="overflow-x-hidden">
+        <section className="relative isolate overflow-hidden bg-[oklch(0.16_0.05_166)] text-primary-foreground">
+          <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(oklch(1_0_0/8%)_1px,transparent_1px),linear-gradient(90deg,oklch(1_0_0/8%)_1px,transparent_1px)] [background-size:72px_72px]" />
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background to-transparent" />
+          <div className="relative mx-auto grid min-h-[calc(100dvh-4rem)] max-w-7xl items-end gap-8 px-4 pb-10 pt-14 sm:px-6 lg:grid-cols-[0.86fr_1.14fr] lg:pb-14 lg:pt-20">
+            <div className="z-10 min-w-0 pb-4 lg:pb-10">
+              <Badge className="gap-2 bg-white/10 px-3 py-1 text-white ring-1 ring-white/16 hover:bg-white/10">
+                <ShieldCheck className="h-3.5 w-3.5 text-[oklch(0.78_0.16_155)]" />
+                {t("landing.heroBadge")}
+              </Badge>
+              <h1 className="mt-6 text-balance font-display text-4xl font-bold leading-[1.02] text-white sm:text-5xl lg:text-7xl">
+                {t("landing.heroTitle")}
+              </h1>
+              <p className="mt-5 max-w-2xl text-base leading-8 text-white/74 sm:text-lg">
+                {t("landing.heroSubtitle")}
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link to="/login" className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    className="w-full bg-white text-primary hover:bg-white/92 sm:w-auto"
+                  >
+                    <Upload className="h-4 w-4" />
+                    {t("landing.uploadResume")}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <a href="#workflow" className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full border-white/24 bg-white/8 text-white hover:bg-white/14 hover:text-white sm:w-auto"
+                  >
+                    {t("landing.seeWorkflow")}
+                  </Button>
+                </a>
+              </div>
+              <div className="mt-8 grid gap-3 text-sm text-white/76 sm:grid-cols-3">
+                <TrustItem icon={ShieldCheck} label={t("landing.trustIndependent")} inverse />
+                <TrustItem icon={LockKeyhole} label={t("landing.trustPrivate")} inverse />
+                <TrustItem icon={Clock} label={t("landing.trustCrawler")} inverse />
+              </div>
             </div>
-            <div className="mt-8 grid gap-3 text-sm text-muted-foreground sm:grid-cols-3">
-              <TrustItem icon={ShieldCheck} label={t("landing.trustIndependent")} />
-              <TrustItem icon={LockKeyhole} label={t("landing.trustPrivate")} />
-              <TrustItem icon={Clock} label={t("landing.trustCrawler")} />
-            </div>
-          </div>
 
-          <ProductPreview t={t} />
+            <HeroDossier t={t} />
+          </div>
         </section>
 
         <section id="workflow" className="border-y bg-card/72">
@@ -204,12 +215,99 @@ function Landing() {
   );
 }
 
+function HeroDossier({ t }: { t: ReturnType<typeof useT> }) {
+  return (
+    <div className="relative z-10 min-w-0 lg:pb-6">
+      <div className="absolute -right-10 top-8 hidden h-24 w-24 rounded-full border border-white/12 lg:block" />
+      <div className="rounded-xl border border-white/18 bg-white/[0.06] p-2 shadow-2xl shadow-black/30 backdrop-blur-md">
+        <div className="rounded-lg border border-white/14 bg-[oklch(0.985_0.009_166)] p-3 text-foreground shadow-xl sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground">Eligibility dossier</p>
+              <h2 className="mt-1 text-2xl font-bold">{t("landing.previewScored")}</h2>
+            </div>
+            <div className="flex items-center gap-2 rounded-full bg-[oklch(0.22_0.07_166)] px-3 py-1 text-xs font-semibold text-white">
+              <span className="h-1.5 w-1.5 rounded-full bg-[oklch(0.76_0.15_154)]" />
+              {t("landing.previewLive")}
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-3 lg:grid-cols-[0.88fr_1.12fr]">
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs font-semibold text-muted-foreground">Resume signals</p>
+              <div className="mt-4 space-y-3">
+                <SignalRow label="Degree" value="B.Sc. Engineering" good />
+                <SignalRow label="Age" value="Within circular limit" good />
+                <SignalRow label="Subject" value="Close match" good />
+                <SignalRow label="Experience" value="Needs review" />
+              </div>
+            </div>
+
+            <div className="grid gap-3">
+              <PreviewMatch
+                score="92%"
+                title="Assistant Engineer"
+                org="Public Works Department"
+                tone="eligible"
+                notes={["Bachelor meets requirement", "Age within limit"]}
+              />
+              <PreviewMatch
+                score="68%"
+                title="Sub Assistant Officer"
+                org="Bangladesh Railway"
+                tone="partial"
+                notes={["Subject close match", "Experience unclear"]}
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 rounded-lg border bg-[oklch(0.95_0.018_166)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">Next action</p>
+                <p className="mt-1 font-semibold">
+                  Apply only after checking the official circular.
+                </p>
+              </div>
+              <Button size="sm" variant="outline" className="bg-card">
+                Open circular
+                <ExternalLink className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SignalRow({
+  label,
+  value,
+  good = false,
+}: {
+  label: string;
+  value: string;
+  good?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b pb-3 last:border-0 last:pb-0">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span
+        className={`text-right text-sm font-semibold ${good ? "text-primary" : "text-warning-foreground"}`}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
 function ProductPreview({ t }: { t: ReturnType<typeof useT> }) {
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div className="absolute -inset-4 rounded-[2rem] bg-primary/10 blur-3xl" />
-      <div className="relative rounded-xl border bg-card/95 p-3 shadow-2xl shadow-primary/12">
-        <div className="rounded-lg border bg-background/80 p-4">
+      <div className="relative min-w-0 overflow-hidden rounded-xl border bg-card/95 p-3 shadow-2xl shadow-primary/12">
+        <div className="min-w-0 rounded-lg border bg-background/80 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div>
               <p className="text-xs font-semibold text-muted-foreground">
@@ -248,10 +346,22 @@ function ProductPreview({ t }: { t: ReturnType<typeof useT> }) {
   );
 }
 
-function TrustItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+function TrustItem({
+  icon: Icon,
+  label,
+  inverse = false,
+}: {
+  icon: LucideIcon;
+  label: string;
+  inverse?: boolean;
+}) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-card/70 px-3 py-2">
-      <Icon className="h-4 w-4 text-primary" />
+    <div
+      className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
+        inverse ? "border-white/14 bg-white/[0.06]" : "bg-card/70"
+      }`}
+    >
+      <Icon className={`h-4 w-4 ${inverse ? "text-[oklch(0.78_0.16_155)]" : "text-primary"}`} />
       <span>{label}</span>
     </div>
   );
@@ -277,13 +387,13 @@ function PreviewMatch({
         ? "text-warning-foreground"
         : "text-muted-foreground";
   return (
-    <article className="rounded-lg border bg-card p-4">
+    <article className="min-w-0 rounded-lg border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-semibold">{title}</h3>
           <p className="text-sm text-muted-foreground">{org}</p>
         </div>
-        <div className={`text-2xl font-bold tabular-nums ${toneClass}`}>{score}</div>
+        <div className={`shrink-0 text-2xl font-bold tabular-nums ${toneClass}`}>{score}</div>
       </div>
       <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
         {notes.map((note) => (

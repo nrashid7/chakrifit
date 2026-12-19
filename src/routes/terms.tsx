@@ -30,19 +30,20 @@ export const Route = createFileRoute("/terms")({
           <p className="text-sm font-semibold uppercase text-primary">Service terms</p>
           <h1 className="mt-2 text-3xl font-bold">Terms of use</h1>
         </div>
-        <p className="text-muted-foreground">Last updated: May 2026</p>
+        <p className="text-muted-foreground">Last updated: December 2026</p>
 
         <TermsSection title="Best-effort scoring">
           ChakriFit reads public Bangladesh government job circulars and your uploaded resume, then
-          uses AI and deterministic rules to estimate eligibility. Scores and explanations may be
-          incomplete or wrong, so always verify requirements in the official circular before
-          applying.
+          uses structured extraction and deterministic rules to estimate eligibility. Scores and
+          explanations may be incomplete or wrong, so always verify requirements in the official
+          circular before applying.
         </TermsSection>
 
         <TermsSection title="No affiliation">
           ChakriFit is not affiliated with Teletalk, the Government of Bangladesh, or any recruiting
-          body. We do not submit applications on your behalf and cannot influence recruitment
-          outcomes.
+          body, and cannot influence recruitment outcomes. During the free launch, ChakriFit helps
+          you evaluate opportunities and opens the official circular so you can apply directly. Any
+          Teletalk application fee is paid to Teletalk and is separate from ChakriFit.
         </TermsSection>
 
         <TermsSection title="Acceptable use">

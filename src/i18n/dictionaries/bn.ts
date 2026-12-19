@@ -37,8 +37,9 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "req.verify": "বিজ্ঞপ্তি যাচাই করুন",
   "req.note.parsed": "অফিসিয়াল বিজ্ঞপ্তি থেকে শর্তাবলী পাওয়া গেছে।",
   "req.note.partial": "কিছু শর্ত পাওয়া গেছে। আবেদনের আগে অফিসিয়াল বিজ্ঞপ্তি যাচাই করুন।",
-  "req.note.unknown": "ChakriFit এখনো এই বিজ্ঞপ্তি পড়তে পারেনি। নিজে যাচাই করুন।",
-  "req.unknownLabel": "এখনো পুরো তথ্য পড়া যায়নি — অফিসিয়াল বিজ্ঞপ্তি যাচাই করুন",
+  "req.note.unknown":
+    "এই বিজ্ঞপ্তিটি এখনো পড়া হয়নি। ChakriFit-কে তথ্য বের করতে বলুন, তারপর অফিসিয়াল বিজ্ঞপ্তির সঙ্গে মিলিয়ে নিন।",
+  "req.unknownLabel": "এখনো পড়া হয়নি — অফিসিয়াল বিজ্ঞপ্তি পড়ুন",
 
   "job.ageRequirement": "বয়সের শর্ত",
   "job.experience": "অভিজ্ঞতা",
@@ -51,7 +52,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "job.circularSummary": "বিজ্ঞপ্তির সারাংশ",
   "job.officialCircular": "অফিসিয়াল বিজ্ঞপ্তি",
   "job.saveJob": "চাকরি সংরক্ষণ করুন",
-  "job.reparsePdf": "PDF আবার পড়ুন",
+  "job.reparsePdf": "বিজ্ঞপ্তির তথ্য পড়ুন",
   "job.reparseSuccess": "আবার পড়া সম্পন্ন",
   "job.yearsMin": "{min} থেকে {max} বছর",
   "job.yearsMinimum": "ন্যূনতম {years} বছর",
@@ -169,6 +170,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "login.heroTitle": "কোন বিজ্ঞপ্তি আপনার জন্য — দেখতে সাইন ইন করুন।",
   "login.heroPrivate": "ব্যক্তিগত প্রোফাইল ও সিভি সংরক্ষণ",
   "login.heroRls": "প্রার্থী ডেটার জন্য row-level security",
+  "login.heroEmail": "নিরাপদ ইমেইল সাইন-ইন",
   "login.heroEmailGoogle": "ইমেইল বা Google সাইন-ইন",
   "login.heroDisclaimer": "Teletalk বা কোনো সরকারি সংস্থার সাথে সম্পর্কিত নয়।",
 
@@ -178,8 +180,10 @@ export const bn: Partial<Record<TranslationKey, string>> = {
     "সিভি আপলোড করুন, ChakriFit যা বের করেছে তা যাচাই করুন, তারপর বিজ্ঞপ্তির বিপরীতে স্কোর করুন।",
   "onboard.upload": "সিভি আপলোড করুন",
   "onboard.uploadHint": "PDF, DOCX বা TXT। ইংরেজি, বাংলা ও মিশ্র সিভি সমর্থিত।",
+  "onboard.enterManually": "তথ্য নিজে লিখুন",
   "onboard.parsing": "সিভি পড়া ও বিশ্লেষণ হচ্ছে...",
-  "onboard.parsingHint": "সাধারণত ৫–১৫ সেকেন্ড লাগে।",
+  "onboard.parsingHint":
+    "এক মিনিট পর্যন্ত লাগতে পারে। পরের ধাপে সব তথ্য যাচাই বা সম্পাদনা করতে পারবেন।",
   "onboard.matching": "সরকারি চাকরির সাথে মিলানো হচ্ছে...",
   "onboard.matchingHint": "প্রতিটি বিজ্ঞপ্তি স্কোর ও ব্যাখ্যা তৈরি হচ্ছে।",
   "onboard.reviewTitle": "যা পাওয়া গেছে তা যাচাই করুন",
@@ -187,6 +191,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "onboard.basicProfile": "মৌলিক প্রোফাইল",
   "onboard.fullName": "পূর্ণ নাম",
   "onboard.location": "অবস্থান",
+  "onboard.dob": "জন্ম তারিখ",
   "onboard.age": "বয়স",
   "onboard.skills": "দক্ষতা",
   "onboard.skillsHint": "দক্ষতা (কমা দিয়ে)",
@@ -208,8 +213,9 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "onboard.findMyJobs": "আমার চাকরি খুঁজুন",
   "onboard.parsedSuccess": "সিভি পড়া হয়েছে। নিচে যাচাই করুন।",
   "onboard.jobsFound": "আপনার প্রোফাইলের বিপরীতে {count}টি চাকরি স্কোর করা হয়েছে",
-  "onboard.educationError":
-    "অন্তত একটি শিক্ষা এন্ট্রিতে ডিগ্রি বা বিষয় দিন। শুধু প্রতিষ্ঠান/বছর যথেষ্ট নয়।",
+  "onboard.profileSavedNoMatches":
+    "প্রোফাইল সংরক্ষিত হয়েছে, তবে ম্যাচ রিফ্রেশ করা যায়নি। ড্যাশবোর্ড থেকে আবার চেষ্টা করুন।",
+  "onboard.educationError": "অন্তত একটি শিক্ষা এন্ট্রিতে ডিগ্রি বা বিষয় দিন। শুধু প্রতিষ্ঠান/বছর যথেষ্ট নয়।",
   "onboard.loadingProfile": "প্রোফাইল লোড হচ্ছে...",
   "onboard.step.upload": "আপলোড",
   "onboard.step.parse": "পার্স",
@@ -233,9 +239,9 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "landing.stepUpload": "আপলোড",
   "landing.stepUploadBody": "PDF, DOCX বা টেক্সট। ব্রাউজারে প্রথমে সিভি পড়া হয়।",
   "landing.stepParse": "পার্স",
-  "landing.stepParseBody": "AI ডিগ্রি, বিষয়, বয়স, অভিজ্ঞতা ও দক্ষতা গুছিয়ে দেয়।",
+  "landing.stepParseBody": "স্ট্রাকচার্ড এক্সট্রাকশন ডিগ্রি, বিষয়, বয়স, অভিজ্ঞতা ও দক্ষতা গুছিয়ে দেয়।",
   "landing.stepAct": "কাজ",
-  "landing.stepActBody": "চাকরি সংরক্ষণ, অফিসিয়াল বিজ্ঞপ্তি খুলুন, আবেদন ট্র্যাক করুন।",
+  "landing.stepActBody": "চাকরি সংরক্ষণ করুন, অফিসিয়াল বিজ্ঞপ্তি খুলুন এবং আবেদনের অবস্থা চিহ্নিত করুন।",
   "landing.whyBadge": "কেন আলাদা",
   "landing.whyTitle": "যোগ্যতার ব্যাখ্যা — জব বোর্ডের শব্দজাল নয়।",
   "landing.whyBody":
@@ -243,7 +249,7 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "landing.featRequirement": "শর্ত-সচেতন",
   "landing.featRequirementBody": "বয়স, ডিগ্রি, বিষয়, অভিজ্ঞতা ও দক্ষতা স্কোর করে।",
   "landing.featPlain": "সহজ ব্যাখ্যা",
-  "landing.featPlainBody": "AI কারণগুলো সংক্ষেপে পড়ার মতো করে।",
+  "landing.featPlainBody": "যোগ্যতার নিয়মগুলো সংক্ষেপে পড়ার মতো ব্যাখ্যায় সাজানো হয়।",
   "landing.featOfficial": "অফিসিয়াল উৎস",
   "landing.featOfficialBody": "চূড়ান্ত যাচাইয়ের জন্য বিজ্ঞপ্তি এক ক্লিকে।",
   "landing.featPrivate": "গোপনীয়তা",
@@ -254,27 +260,25 @@ export const bn: Partial<Record<TranslationKey, string>> = {
   "landing.ctaBody": "একবার সিভি দিন — ChakriFit বিজ্ঞপ্তি মিল অনুযায়ী সাজাবে।",
   "landing.ctaButton": "বিনামূল্যে শুরু",
   "landing.footerTagline": "বাংলাদেশ সরকারি চাকরির স্বাধীন যোগ্যতা গাইড",
-  "landing.footerDisclaimer":
-    "Teletalk, বাংলাদেশ সরকার বা কোনো নিয়োগকারী সংস্থার সাথে সম্পর্কিত নয়।",
+  "landing.footerDisclaimer": "Teletalk, বাংলাদেশ সরকার বা কোনো নিয়োগকারী সংস্থার সাথে সম্পর্কিত নয়।",
   "landing.privacy": "গোপনীয়তা",
   "landing.terms": "শর্তাবলী",
 
   "faq.q1": "ChakriFit কি সরকার বা Teletalk-এর সাথে সম্পর্কিত?",
   "faq.a1":
-    "না। ChakriFit স্বাধীন। আমরা প্রকাশ্য বিজ্ঞপ্তি পড়ি; আবেদন জমা বা নিয়োগে প্রভাব ফেলি না।",
+    "না। ChakriFit স্বাধীন। এটি বিজ্ঞপ্তি যাচাই করতে এবং অফিসিয়াল Teletalk আবেদন পাতায় যেতে সাহায্য করে। নিয়োগে আমাদের কোনো প্রভাব নেই।",
   "faq.q2": "খরচ কত?",
   "faq.a2": "MVP-তে ChakriFit বিনামূল্যে। পরে পেইড ফিচার এলেও মূল মিলিং বিনামূল্যে থাকবে।",
   "faq.q3": "যোগ্যতা স্কোর কতটা নির্ভুল?",
   "faq.a3":
-    "বয়স, ডিগ্রি, বিষয়, অভিজ্ঞতা ও দক্ষতার নিয়ম + AI পার্সিং দিয়ে সেরা চেষ্টা। আবেদনের আগে অফিসিয়াল বিজ্ঞপ্তি যাচাই করুন।",
+    "পার্স করা শর্ত এবং বয়স, ডিগ্রি, বিষয়, অভিজ্ঞতা ও দক্ষতার নিয়ম দিয়ে সেরা চেষ্টা। আবেদনের আগে অফিসিয়াল বিজ্ঞপ্তি যাচাই করুন।",
   "faq.q4": "আমার সিভির কী হবে?",
   "faq.a4":
     "সিভি RLS দিয়ে ব্যক্তিগতভাবে সংরক্ষিত। মিলের জন্য ক্ষেত্র বের করা হয়; সেটিংস থেকে সিভি বা অ্যাকাউন্ট মুছতে পারেন।",
   "faq.q5": "বাংলা সিভি সমর্থিত?",
-  "faq.a5": "হ্যাঁ। ইংরেজি, বাংলা ও মিশ্র সিভি পার্স করা যায়।",
+  "faq.a5": "হ্যাঁ। সিভি পার্সার ইংরেজি, বাংলা ও মিশ্র ভাষার সিভি সমর্থন করে।",
   "faq.q6": "চাকরির তালিকা কত ঘন ঘন আপডেট?",
-  "faq.a6":
-    "Teletalk বিজ্ঞপ্তি দৈনিক রিফ্রেশের জন্য ডিজাইন করা। অ্যাডমিন ম্যানুয়াল রিফ্রেশও করতে পারেন।",
+  "faq.a6": "Teletalk বিজ্ঞপ্তি দৈনিক রিফ্রেশের জন্য ডিজাইন করা। অ্যাডমিন ম্যানুয়াল রিফ্রেশও করতে পারেন।",
 
   "lang.switchToBn": "বাংলা",
   "lang.switchToEn": "English",

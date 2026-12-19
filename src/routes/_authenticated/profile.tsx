@@ -91,7 +91,7 @@ function ProfilePage() {
   async function handleFile(file: File) {
     setParsing(true);
     try {
-      const { extractResumeText } = await import("../../lib/resume-extract");
+      const { extractResumeText, resumeStoragePath } = await import("../../lib/resume-extract");
       const text = await extractResumeText(file);
       if (text.length < 50) throw new Error("Could not read resume text. Try a different file.");
       setExtractedText(text);
@@ -100,7 +100,7 @@ function ProfilePage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Not signed in");
-      const path = `${user.id}/${Date.now()}-${file.name}`;
+      const path = resumeStoragePath(user.id, file);
       const { error: upErr } = await supabase.storage
         .from("resumes")
         .upload(path, file, { upsert: true });

@@ -10,16 +10,26 @@ export type { ParsedResumeData };
 
 export const parseResumeText = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ text: z.string().min(20).max(50000) }).parse(input),
-  )
-  .handler(async ({ data }) => {
+  .validator((input: unknown) => z.object({ text: z.string().min(20).max(50000) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const provider = process.env.RESUME_PARSER_PROVIDER?.trim().toLowerCase() || "rules";
+    if (provider === "landmark" && process.env.LANDMARK_API_KEY?.trim()) {
+      const { data: claimed, error } = await supabaseAdmin.rpc("claim_resume_parse_request", {
+        p_user_id: context.userId,
+      });
+      if (error) throw new Error("Could not verify resume parsing availability. Please retry.");
+      if (!claimed) {
+        throw new Error(
+          "You have reached the hourly resume parsing limit. You can still enter your details manually.",
+        );
+      }
+    }
     return parseResumeTextWithAi(data.text);
   });
 
 export const saveProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     SaveProfileSchema.extend({ recompute: z.boolean().optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -46,8 +56,16 @@ export const saveProfile = createServerFn({ method: "POST" })
 
     const profileId = upserted.id as string;
 
-    await supabase.from("education").delete().eq("profile_id", profileId);
-    await supabase.from("experience").delete().eq("profile_id", profileId);
+    const { error: deleteEducationError } = await supabase
+      .from("education")
+      .delete()
+      .eq("profile_id", profileId);
+    if (deleteEducationError) throw new Error(deleteEducationError.message);
+    const { error: deleteExperienceError } = await supabase
+      .from("experience")
+      .delete()
+      .eq("profile_id", profileId);
+    if (deleteExperienceError) throw new Error(deleteExperienceError.message);
 
     if (data.education.length) {
       const rows = data.education.map((e) => ({ profile_id: profileId, ...e }));
@@ -108,13 +126,17 @@ export const deleteResume = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (profile?.resume_path) {
-      await supabaseAdmin.storage.from("resumes").remove([profile.resume_path]);
+      const { error: storageError } = await supabaseAdmin.storage
+        .from("resumes")
+        .remove([profile.resume_path]);
+      if (storageError) throw new Error(storageError.message);
     }
     if (profile) {
-      await supabase
+      const { error: updateError } = await supabase
         .from("profiles")
         .update({ resume_path: null, extracted_resume_text: null })
         .eq("id", profile.id);
+      if (updateError) throw new Error(updateError.message);
     }
     return { ok: true };
   });
@@ -123,24 +145,57 @@ export const deleteAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-    // Remove resume files
-    const { data: profile } = await supabaseAdmin
+    const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("id, resume_path")
       .eq("user_id", userId)
       .maybeSingle();
+    if (profileError) throw new Error(profileError.message);
+
     if (profile?.resume_path) {
-      await supabaseAdmin.storage.from("resumes").remove([profile.resume_path]);
+      const { error: storageError } = await supabaseAdmin.storage
+        .from("resumes")
+        .remove([profile.resume_path]);
+      if (storageError) throw new Error(storageError.message);
     }
-    // Cascade-like cleanup
+
+    const { data: applications, error: applicationsError } = await supabaseAdmin
+      .from("applications")
+      .select("applicant_copy_path")
+      .eq("user_id", userId);
+    if (applicationsError) throw new Error(applicationsError.message);
+
+    const applicantCopies = (applications ?? [])
+      .map((application) => application.applicant_copy_path)
+      .filter((path): path is string => Boolean(path));
+    if (applicantCopies.length) {
+      const { error: copyDeleteError } = await supabaseAdmin.storage
+        .from("applicant-copies")
+        .remove(applicantCopies);
+      if (copyDeleteError) throw new Error(copyDeleteError.message);
+    }
+
     if (profile) {
-      await supabaseAdmin.from("education").delete().eq("profile_id", profile.id);
-      await supabaseAdmin.from("experience").delete().eq("profile_id", profile.id);
+      const profileChildren = await Promise.all([
+        supabaseAdmin.from("education").delete().eq("profile_id", profile.id),
+        supabaseAdmin.from("experience").delete().eq("profile_id", profile.id),
+      ]);
+      const childError = profileChildren.find((result) => result.error)?.error;
+      if (childError) throw new Error(childError.message);
     }
-    await supabaseAdmin.from("matches").delete().eq("user_id", userId);
-    await supabaseAdmin.from("saved_jobs").delete().eq("user_id", userId);
-    await supabaseAdmin.from("profiles").delete().eq("user_id", userId);
-    // Finally delete auth user
-    await supabaseAdmin.auth.admin.deleteUser(userId);
+
+    const cleanup = await Promise.all([
+      supabaseAdmin.from("matches").delete().eq("user_id", userId),
+      supabaseAdmin.from("saved_jobs").delete().eq("user_id", userId),
+      supabaseAdmin.from("job_parse_requests").delete().eq("requested_by", userId),
+      supabaseAdmin.from("application_entitlements").delete().eq("user_id", userId),
+      supabaseAdmin.from("applications").delete().eq("user_id", userId),
+      supabaseAdmin.from("profiles").delete().eq("user_id", userId),
+    ]);
+    const cleanupError = cleanup.find((result) => result.error)?.error;
+    if (cleanupError) throw new Error(cleanupError.message);
+
+    const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (authDeleteError) throw new Error(authDeleteError.message);
     return { ok: true };
   });

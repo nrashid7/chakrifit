@@ -26,7 +26,7 @@ export const listMatches = createServerFn({ method: "GET" })
 
 export const explainMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ matchId: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ matchId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: match } = await supabase
@@ -43,8 +43,6 @@ export const explainMatch = createServerFn({ method: "POST" })
       negatives?: string[];
     };
     const text = await explainEligibilityMatch({
-      title: match.job.title,
-      organization: match.job.organization ?? null,
       status: match.eligibility_status,
       score: match.score,
       positives: reasons.positives ?? [],

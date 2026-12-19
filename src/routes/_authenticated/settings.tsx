@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteResume, deleteAccount } from "@/lib/resume.functions";
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 function Settings() {
   const t = useT();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const delResumeFn = useServerFn(deleteResume);
   const delAcctFn = useServerFn(deleteAccount);
   const [email, setEmail] = useState<string>("");
@@ -48,6 +50,7 @@ function Settings() {
     setBusy("resume");
     try {
       await delResumeFn();
+      qc.invalidateQueries({ queryKey: ["profile"] });
       toast.success(t("settings.resumeDeleted"));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed");

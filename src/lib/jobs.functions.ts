@@ -14,7 +14,7 @@ export const listJobs = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 export const getJob = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ id: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data }) => {
     return getJobFromDb(data.id);
   });
@@ -24,8 +24,8 @@ export const amIAdmin = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
     if (!adminEmail) return { isAdmin: false };
-    const { data } = await context.supabase.auth.getUser();
-    return { isAdmin: data.user?.email === adminEmail };
+    const email = typeof context.claims.email === "string" ? context.claims.email : "";
+    return { isAdmin: email.trim().toLowerCase() === adminEmail.trim().toLowerCase() };
   });
 
 const crawlJobsInputSchema = z.object({
@@ -36,18 +36,18 @@ const crawlJobsInputSchema = z.object({
 // Admin-only manual crawler.
 export const crawlJobs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => crawlJobsInputSchema.parse(input ?? {}))
+  .validator((input: unknown) => crawlJobsInputSchema.parse(input ?? {}))
   .handler(async ({ data, context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
-    const { data: userData } = await context.supabase.auth.getUser();
-    const email = userData.user?.email;
-    if (!adminEmail || email !== adminEmail) {
+    const email = typeof context.claims.email === "string" ? context.claims.email : "";
+    const userId = typeof context.claims.sub === "string" ? context.claims.sub : undefined;
+    if (!adminEmail || email.trim().toLowerCase() !== adminEmail.trim().toLowerCase()) {
       throw new Error("Unauthorized");
     }
     return crawlGovernmentJobs({
       mode: data.mode,
       limit: data.mode === "full" ? undefined : (data.limit ?? 8),
-      triggeredBy: userData.user?.id,
+      triggeredBy: userId,
     });
   });
 
@@ -55,8 +55,8 @@ export const latestCrawlRun = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
-    const { data: userData } = await context.supabase.auth.getUser();
-    if (!adminEmail || userData.user?.email !== adminEmail) {
+    const email = typeof context.claims.email === "string" ? context.claims.email : "";
+    if (!adminEmail || email.trim().toLowerCase() !== adminEmail.trim().toLowerCase()) {
       throw new Error("Unauthorized");
     }
     return getLatestCrawlRun();
@@ -64,11 +64,11 @@ export const latestCrawlRun = createServerFn({ method: "GET" })
 
 export const cancelCrawlRun = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ runId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ runId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
-    const { data: userData } = await context.supabase.auth.getUser();
-    if (!adminEmail || userData.user?.email !== adminEmail) {
+    const email = typeof context.claims.email === "string" ? context.claims.email : "";
+    if (!adminEmail || email.trim().toLowerCase() !== adminEmail.trim().toLowerCase()) {
       throw new Error("Unauthorized");
     }
     return cancelCrawlRunInDb(data.runId);

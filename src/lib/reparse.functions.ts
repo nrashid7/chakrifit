@@ -5,8 +5,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   asRecord,
   buildJobDescription,
+  enrichmentMethod,
   numberOrNull,
-  parsePdfWithMistral,
+  parseCircularPdf,
   requirementsStatus,
   stringArray,
   stringOrNull,
@@ -23,13 +24,10 @@ type JobForReparse = {
 
 export const reparsePdf = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ jobId: z.string() }).parse(input))
+  .validator((input: unknown) => z.object({ jobId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const adminEmail = process.env.ADMIN_EMAIL;
-    const { data: userData } = await context.supabase.auth.getUser();
-    if (!adminEmail || userData.user?.email !== adminEmail) {
-      throw new Error("Unauthorized");
-    }
+    const userId = typeof context.claims.sub === "string" ? context.claims.sub : undefined;
+    if (!userId) throw new Error("Sign in to parse this circular.");
 
     const { data: job, error } = await supabaseAdmin
       .from("jobs")
@@ -41,19 +39,44 @@ export const reparsePdf = createServerFn({ method: "POST" })
 
     const row = job as JobForReparse;
     const parsedJson = asRecord(row.parsed_json);
+    if (parsedJson.requirements_status === "parsed") {
+      throw new Error("This circular already has parsed requirements.");
+    }
     const api = asRecord(parsedJson.api);
     const apiDetail = asRecord(api.detail);
     const pdfUrl = stringOrNull(parsedJson.circular_pdf_url) ?? row.circular_url;
     if (!pdfUrl) throw new Error("No circular PDF found.");
+    const { data: claimed, error: claimError } = await supabaseAdmin.rpc(
+      "claim_job_parse_request",
+      { p_job_id: row.id, p_user_id: userId },
+    );
+    if (claimError) throw new Error(claimError.message);
+    if (!claimed) throw new Error("This circular was just queued. Please try again in an hour.");
 
-    const parsed = await parsePdfWithMistral(pdfUrl, {
-      jobId: row.id,
-      jobTitle: row.title,
-      organization: row.organization,
-      advertisementNo: stringOrNull(apiDetail.advertisement_no),
-      vacancy: stringOrNull(apiDetail.vacancy),
-      deadline: stringOrNull(apiDetail.deadline_date),
-    });
+    let parsed: Awaited<ReturnType<typeof parseCircularPdf>>;
+    try {
+      parsed = await parseCircularPdf(pdfUrl, {
+        jobId: row.id,
+        jobTitle: row.title,
+        organization: row.organization,
+        advertisementNo: stringOrNull(apiDetail.advertisement_no),
+        vacancy: stringOrNull(apiDetail.vacancy),
+        deadline: stringOrNull(apiDetail.deadline_date),
+      });
+    } catch (parseError) {
+      await supabaseAdmin
+        .from("jobs")
+        .update({
+          parsed_json: {
+            ...parsedJson,
+            last_parse_attempt_at: new Date().toISOString(),
+            enrichment_error:
+              parseError instanceof Error ? parseError.message : "Circular parsing failed",
+          },
+        })
+        .eq("id", row.id);
+      throw parseError;
+    }
     const status = requirementsStatus(parsed);
     const existingAge = asRecord(row.age_limit);
     const ageLimit = {
@@ -69,9 +92,17 @@ export const reparsePdf = createServerFn({ method: "POST" })
       circular_pdf_url: pdfUrl,
       ocr_text_excerpt: parsed?.ocr_text_excerpt ?? null,
       requirements_status: status,
-      enrichment_method: parsed ? "mistral_ocr" : "failed",
-      enrichment_error: parsed ? null : "Mistral OCR did not extract usable requirements",
-      strategy_used: "teletalk_api_mistral_ocr",
+      enrichment_method: enrichmentMethod(parsed, status),
+      enrichment_error: parsed ? null : "Circular extraction did not find usable requirements",
+      last_parse_attempt_at: new Date().toISOString(),
+      strategy_used:
+        parsed?.extraction_provider === "landmark"
+          ? "teletalk_api_landmark"
+          : parsed?.extraction_provider === "mistral"
+            ? "teletalk_api_mistral"
+            : parsed?.text_source === "firecrawl"
+              ? "teletalk_api_pdfjs_firecrawl_rules"
+              : "teletalk_api_pdfjs_rules",
     };
 
     const { error: updateError } = await supabaseAdmin
